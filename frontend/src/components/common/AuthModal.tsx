@@ -48,16 +48,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setTimeout(() => {
           onClose();
           onSuccess?.();
-        }, 600);
+        }, 500);
       } else {
         await ApiClient.register(email.trim(), password, fullName.trim());
-        // Automatically login after registration
         await ApiClient.login(email.trim(), password);
         setSuccess('Account created and authenticated!');
         setTimeout(() => {
           onClose();
           onSuccess?.();
-        }, 600);
+        }, 500);
       }
     } catch (err: any) {
       setError(err.message || 'Authentication request failed.');
@@ -66,41 +65,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleUseDemoCredentials = () => {
+    setEmail('developer@apisentinel.dev');
+    setPassword('Password123!@#');
+    setFullName('API Sentinel Lead');
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-      <div className="glass-panel w-full max-w-md p-6 border-white/10 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-md p-6 relative">
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"
+          className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-md hover:bg-slate-100"
           aria-label="Close authentication modal"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
             <Shield className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-white font-mono">
+            <h3 className="text-base font-bold text-slate-900">
               {mode === 'login' ? 'Authenticate Session' : 'Create Sentinel Account'}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               {mode === 'login' ? 'Sign in with your verified credentials' : 'Register for multi-tenant workspace access'}
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-mono">
+          <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="mb-4 p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono flex items-center gap-2">
-            <Check className="w-4 h-4 text-emerald-400" />
+          <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-600" />
             <span>{success}</span>
           </div>
         )}
@@ -108,9 +113,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-mono text-slate-300 mb-1">Full Name</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
               <div className="relative">
-                <UserIcon className="w-4 h-4 absolute left-3 top-3 text-slate-500" />
+                <UserIcon className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                 <input
                   type="text"
                   value={fullName}
@@ -124,9 +129,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-mono text-slate-300 mb-1">Email Address</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Email Address</label>
             <div className="relative">
-              <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-500" />
+              <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
               <input
                 type="email"
                 value={email}
@@ -139,9 +144,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-mono text-slate-300 mb-1">Password</label>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Password</label>
             <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-500" />
+              <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
               <input
                 type="password"
                 value={password}
@@ -153,17 +158,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           </div>
 
+          <div className="flex items-center justify-between text-xs">
+            <button
+              type="button"
+              onClick={handleUseDemoCredentials}
+              className="text-blue-600 hover:text-blue-700 font-mono text-[11px] underline"
+            >
+              Fill Demo Credentials
+            </button>
+          </div>
+
           <button
             type="submit"
             disabled={loading}
-            className="btn-primary w-full text-xs font-mono py-2.5 mt-2"
+            className="btn-primary w-full text-xs py-2.5 mt-2"
           >
             {loading ? 'Authenticating...' : mode === 'login' ? 'Sign In to Workspace' : 'Register Account'}
           </button>
         </form>
 
-        <div className="mt-5 pt-4 border-t border-white/5 flex items-center justify-between text-xs">
-          <span className="text-slate-400">
+        <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+          <span className="text-slate-500">
             {mode === 'login' ? "Don't have an account?" : 'Already registered?'}
           </span>
           <button
@@ -172,7 +187,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setMode(mode === 'login' ? 'register' : 'login');
               setError(null);
             }}
-            className="text-cyan-400 hover:text-cyan-300 font-mono underline"
+            className="text-blue-600 hover:text-blue-800 font-medium"
           >
             {mode === 'login' ? 'Create an Account' : 'Sign In'}
           </button>

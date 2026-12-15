@@ -21,6 +21,7 @@ describe('API Sentinel Frontend Production Suite', () => {
     expect(screen.getByText('Overview Dashboard')).toBeInTheDocument();
     expect(screen.getByText('Projects Registry')).toBeInTheDocument();
     expect(screen.getByText('Endpoints & Health History')).toBeInTheDocument();
+    expect(screen.getByText('Developer Assistant')).toBeInTheDocument();
   });
 
   it('handles token storage and clearing correctly in ApiClient', () => {

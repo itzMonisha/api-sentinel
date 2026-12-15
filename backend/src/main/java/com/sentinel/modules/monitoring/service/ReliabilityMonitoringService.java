@@ -2,6 +2,10 @@ package com.sentinel.modules.monitoring.service;
 
 import com.sentinel.modules.auth.entity.User;
 import com.sentinel.modules.auth.repository.UserRepository;
+import com.sentinel.modules.ai.entity.IncidentFixHistory;
+import com.sentinel.modules.ai.entity.RootCauseReport;
+import com.sentinel.modules.ai.repository.IncidentFixHistoryRepository;
+import com.sentinel.modules.ai.repository.RootCauseReportRepository;
 import com.sentinel.modules.monitoring.alert.AlertNotificationService;
 import com.sentinel.modules.monitoring.dto.*;
 import com.sentinel.modules.monitoring.entity.*;
@@ -20,9 +24,11 @@ import com.sentinel.shared.net.HttpRequestSnapshot;
 import com.sentinel.shared.net.HttpResponseSnapshot;
 import com.sentinel.shared.net.SafeHttpClient;
 import com.sentinel.shared.net.TargetValidator;
+import com.sentinel.shared.redis.SlidingWindowTelemetryHelper;
 import com.sentinel.shared.security.UserPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +46,8 @@ public class ReliabilityMonitoringService {
     private final HealthCheckRepository healthCheckRepository;
     private final HealthCheckRecordRepository recordRepository;
     private final IncidentRepository incidentRepository;
+    private final IncidentFixHistoryRepository incidentFixHistoryRepository;
+    private final RootCauseReportRepository rootCauseReportRepository;
     private final AlertNotificationRepository alertRepository;
     private final ProjectSecurityService projectSecurityService;
     private final ApiEndpointRepository endpointRepository;
@@ -47,11 +55,19 @@ public class ReliabilityMonitoringService {
     private final SafeHttpClient safeHttpClient;
     private final TargetValidator targetValidator;
     private final AlertNotificationService alertNotificationService;
+    private SlidingWindowTelemetryHelper slidingWindowTelemetryHelper;
+
+    @Autowired(required = false)
+    public void setSlidingWindowTelemetryHelper(SlidingWindowTelemetryHelper slidingWindowTelemetryHelper) {
+        this.slidingWindowTelemetryHelper = slidingWindowTelemetryHelper;
+    }
 
     public ReliabilityMonitoringService(
             HealthCheckRepository healthCheckRepository,
             HealthCheckRecordRepository recordRepository,
             IncidentRepository incidentRepository,
+            IncidentFixHistoryRepository incidentFixHistoryRepository,
+            RootCauseReportRepository rootCauseReportRepository,
             AlertNotificationRepository alertRepository,
             ProjectSecurityService projectSecurityService,
             ApiEndpointRepository endpointRepository,
@@ -62,6 +78,8 @@ public class ReliabilityMonitoringService {
         this.healthCheckRepository = healthCheckRepository;
         this.recordRepository = recordRepository;
         this.incidentRepository = incidentRepository;
+        this.incidentFixHistoryRepository = incidentFixHistoryRepository;
+        this.rootCauseReportRepository = rootCauseReportRepository;
         this.alertRepository = alertRepository;
         this.projectSecurityService = projectSecurityService;
         this.endpointRepository = endpointRepository;
@@ -236,6 +254,16 @@ public class ReliabilityMonitoringService {
         );
         record = recordRepository.save(record);
 
+        if (slidingWindowTelemetryHelper != null) {
+            slidingWindowTelemetryHelper.recordSample(
+                    endpoint.getId(),
+                    response.getStatusCode(),
+                    probeSuccess,
+                    response.getResponseTimeMs(),
+                    record.getExecutedAt()
+            );
+        }
+
         healthCheck.setLastCheckedAt(Instant.now());
         healthCheck.setNextCheckAt(Instant.now().plusSeconds(healthCheck.getIntervalSeconds()));
 
@@ -267,6 +295,7 @@ public class ReliabilityMonitoringService {
                 incident.setResolvedAt(Instant.now());
                 incident.setRootCause("Endpoint automatically recovered with " + healthCheck.getConsecutiveSuccesses() + " consecutive successful probes.");
                 incidentRepository.save(incident);
+                persistResolvedIncidentLearning(incident);
 
                 log.info("[INCIDENT-RECOVERED] Incident {} for '{}' auto-resolved after {} successful probes",
                         incident.getId(), endpoint.getName(), healthCheck.getConsecutiveSuccesses());
@@ -394,8 +423,39 @@ public class ReliabilityMonitoringService {
         }
 
         incident = incidentRepository.save(incident);
+        persistResolvedIncidentLearning(incident);
         log.info("Incident {} resolved by {}", incidentId, principal.getUsername());
         return IncidentResponse.fromEntity(incident);
+    }
+
+    private void persistResolvedIncidentLearning(Incident incident) {
+        if (incidentFixHistoryRepository.findFirstByIncidentIdOrderByCreatedAtDesc(incident.getId()).isPresent()) {
+            return;
+        }
+
+        RootCauseReport report = rootCauseReportRepository
+                .findFirstByIncidentIdOrderByCreatedAtDesc(incident.getId())
+                .orElse(null);
+        String rootCause = incident.getRootCause();
+        IncidentFixHistory learning = new IncidentFixHistory();
+        learning.setProject(incident.getProject());
+        learning.setIncident(incident);
+        learning.setEndpoint(incident.getEndpoint());
+        learning.setRcaReport(report);
+        learning.setResolvedBy(incident.getResolvedBy());
+        learning.setStatus("RESOLVED");
+        learning.setFixSummary(incident.getTitle());
+        String category = report == null ? "OPERATOR_REPORTED" : report.getProbableRootCause();
+        learning.setRootCauseCategory(category.substring(0, Math.min(80, category.length())));
+        learning.setActionTaken(rootCause == null || rootCause.isBlank() ? incident.getDescription() : rootCause);
+        learning.setVerificationStatus("UNVERIFIED");
+        if (incident.getStartedAt() != null && incident.getResolvedAt() != null) {
+            learning.setTimeToResolveMs(Math.max(
+                    0L,
+                    java.time.Duration.between(incident.getStartedAt(), incident.getResolvedAt()).toMillis()
+            ));
+        }
+        incidentFixHistoryRepository.save(learning);
     }
 
     // ==========================================

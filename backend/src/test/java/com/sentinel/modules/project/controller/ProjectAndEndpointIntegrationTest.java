@@ -9,7 +9,6 @@ import com.sentinel.modules.project.dto.CreateEndpointRequest;
 import com.sentinel.modules.project.dto.CreateProjectRequest;
 import com.sentinel.modules.project.dto.OpenApiImportRequest;
 import com.sentinel.modules.project.dto.ParameterDto;
-import com.sentinel.modules.project.dto.UpdateEndpointRequest;
 import com.sentinel.modules.project.dto.UpdateProjectRequest;
 import com.sentinel.modules.project.entity.ApiEndpoint;
 import com.sentinel.modules.project.entity.Project;
@@ -32,11 +31,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -239,7 +236,7 @@ class ProjectAndEndpointIntegrationTest {
                     "{\"200\": {\"type\": \"array\"}}"
             );
 
-            MvcResult result = mockMvc.perform(post("/api/v1/projects/" + project.getId() + "/endpoints")
+            mockMvc.perform(post("/api/v1/projects/" + project.getId() + "/endpoints")
                             .header("Authorization", "Bearer " + tokenA)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
@@ -250,8 +247,7 @@ class ProjectAndEndpointIntegrationTest {
                     .andExpect(jsonPath("$.data.url").value("/api/v1/orders"))
                     .andExpect(jsonPath("$.data.authConfig.type").value("BEARER"))
                     .andExpect(jsonPath("$.data.authConfig.maskedValue", containsString("....")))
-                    .andExpect(jsonPath("$.data.authConfig.tokenOrPassword").doesNotExist()) // Never return plaintext secret
-                    .andReturn();
+                    .andExpect(jsonPath("$.data.authConfig.tokenOrPassword").doesNotExist()); // Never return plaintext secret
 
             assertThat(apiEndpointRepository.countByProjectIdAndDeletedAtIsNull(project.getId())).isEqualTo(1);
         }

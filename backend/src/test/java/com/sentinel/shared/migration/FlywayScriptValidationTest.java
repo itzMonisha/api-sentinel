@@ -22,11 +22,11 @@ class FlywayScriptValidationTest {
     @DisplayName("Verify that all Flyway migration scripts exist, follow naming rules, and contain valid SQL")
     void shouldValidateFlywayMigrationScripts() throws Exception {
         PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-        Resource[] resources = resolver.getResources("classpath:db/migration/*.sql");
+        Resource[] resources = resolver.getResources("classpath:db/migration/**/*.sql");
 
         assertThat(resources).isNotEmpty();
 
-        Set<Integer> versions = new HashSet<>();
+        java.util.Map<String, Set<Integer>> versionsByVendor = new java.util.HashMap<>();
 
         for (Resource resource : resources) {
             String filename = resource.getFilename();
@@ -38,8 +38,13 @@ class FlywayScriptValidationTest {
                     .isTrue();
 
             int version = Integer.parseInt(matcher.group(1));
-            assertThat(versions.add(version))
-                    .withFailMessage("Duplicate Flyway version number detected: %d in file %s", version, filename)
+            String parentDir = resource.getURL().getPath();
+            int slashIdx = parentDir.lastIndexOf('/');
+            String vendor = (slashIdx > 0) ? parentDir.substring(0, slashIdx) : "default";
+
+            Set<Integer> vendorVersions = versionsByVendor.computeIfAbsent(vendor, k -> new HashSet<>());
+            assertThat(vendorVersions.add(version))
+                    .withFailMessage("Duplicate Flyway version number detected in %s: %d in file %s", vendor, version, filename)
                     .isTrue();
 
             try (InputStream in = resource.getInputStream()) {

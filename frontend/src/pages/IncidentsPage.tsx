@@ -27,10 +27,14 @@ import {
   IncidentSeverity,
   AlertNotification,
   ProjectReliabilityDashboard,
-  CreateHealthCheckInput
+  CreateHealthCheckInput,
+  RootCauseAnalysisResult
 } from '../types';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { ErrorBanner } from '../components/common/ErrorBanner';
+import { MethodBadge } from '../components/common/MethodBadge';
+import { StatusBadge } from '../components/common/StatusBadge';
+import { RootCauseInspectorDrawer } from '../components/dashboard/RootCauseInspectorDrawer';
 
 export const IncidentsPage: React.FC = () => {
   // Navigation & Project context
@@ -67,6 +71,10 @@ export const IncidentsPage: React.FC = () => {
   const [selectedCheckForHistory, setSelectedCheckForHistory] = useState<HealthCheck | null>(null);
   const [historyRecords, setHistoryRecords] = useState<HealthCheckRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
+  const [isRootCauseDrawerOpen, setIsRootCauseDrawerOpen] = useState<boolean>(false);
+  const [rootCauseResult, setRootCauseResult] = useState<RootCauseAnalysisResult | null>(null);
+  const [rootCauseLoading, setRootCauseLoading] = useState<boolean>(false);
+  const [rootCauseError, setRootCauseError] = useState<string | null>(null);
 
   // Form state for creating health check
   const [formData, setFormData] = useState<CreateHealthCheckInput>({
@@ -184,6 +192,21 @@ export const IncidentsPage: React.FC = () => {
     }
   };
 
+  const handleAnalyzeRootCause = async (incident: Incident) => {
+    setIsRootCauseDrawerOpen(true);
+    setRootCauseResult(null);
+    setRootCauseError(null);
+    setRootCauseLoading(true);
+    try {
+      const result = await ApiClient.analyzeRootCause(incident.projectId, { incidentId: incident.id });
+      setRootCauseResult(result);
+    } catch (err: unknown) {
+      setRootCauseError(err instanceof Error ? err.message : 'Failed to analyze incident');
+    } finally {
+      setRootCauseLoading(false);
+    }
+  };
+
   const handleTriggerCheck = async (checkId: string) => {
     try {
       setActionLoading(true);
@@ -293,30 +316,30 @@ export const IncidentsPage: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-xl font-bold text-slate-100 font-mono tracking-tight flex items-center gap-2">
-              <AlertOctagon className="w-5 h-5 text-rose-500" />
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <AlertOctagon className="w-5 h-5 text-rose-600" />
               API Reliability & Incident Management
             </h2>
-            <span className="text-xs px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-mono">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-mono font-medium">
               Phase 06
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Automated threshold-based health probes, deduplicated incident lifecycle, and bounded concurrency scheduling.
           </p>
         </div>
 
         {/* Project Selector & Actions */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-[#0d131f] border border-white/10 rounded-lg px-3 py-1.5">
+          <div className="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow-sm">
             <Server className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={selectedProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="bg-transparent text-xs font-mono text-slate-200 outline-none cursor-pointer"
+              className="bg-transparent text-xs font-mono text-slate-700 outline-none cursor-pointer"
             >
               {projects.map((p) => (
-                <option key={p.id} value={p.id} className="bg-slate-900 text-slate-200">
+                <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
@@ -327,17 +350,17 @@ export const IncidentsPage: React.FC = () => {
             type="button"
             onClick={() => selectedProjectId && loadProjectData(selectedProjectId)}
             disabled={refreshing}
-            className="btn-secondary text-xs font-mono flex items-center gap-1.5"
+            className="btn-secondary text-xs font-medium flex items-center gap-1.5"
             title="Refresh Monitoring Telemetry"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-cyan-400' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-600' : ''}`} />
             <span>Refresh</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="btn-primary text-xs font-mono flex items-center gap-1.5"
+            className="btn-primary text-xs font-medium flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Health Check</span>
@@ -348,8 +371,8 @@ export const IncidentsPage: React.FC = () => {
       {/* Global Alerts & Notifications */}
       {error && <ErrorBanner message={error} onRetry={() => selectedProjectId && loadProjectData(selectedProjectId)} />}
       {successMessage && (
-        <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs font-mono flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2 shadow-sm">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
@@ -357,108 +380,116 @@ export const IncidentsPage: React.FC = () => {
       {/* High-Level Reliability KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Active Incidents */}
-        <div className="glass-panel p-4 relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Active Outages</span>
-            <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-              (dashboard?.activeIncidentsCount ?? 0) > 0 ? 'bg-rose-500/15 text-rose-400' : 'bg-emerald-500/10 text-emerald-400'
-            }`}>
-              <AlertOctagon className="w-4 h-4" />
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Outages</span>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                (dashboard?.activeIncidentsCount ?? 0) > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
+              }`}>
+                <AlertOctagon className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2 mb-1">
+              <span className={`text-2xl font-bold font-mono ${
+                (dashboard?.activeIncidentsCount ?? 0) > 0 ? 'text-rose-600' : 'text-slate-900'
+              }`}>
+                {dashboard?.activeIncidentsCount ?? 0}
+              </span>
+              {(dashboard?.activeIncidentsCount ?? 0) > 0 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-50 text-rose-700 border border-rose-200 font-semibold animate-pulse">
+                  Action Required
+                </span>
+              )}
             </div>
           </div>
-          <div className="flex items-baseline gap-2 mb-1">
-            <span className={`text-2xl font-bold font-mono ${
-              (dashboard?.activeIncidentsCount ?? 0) > 0 ? 'text-rose-400' : 'text-slate-100'
-            }`}>
-              {dashboard?.activeIncidentsCount ?? 0}
-            </span>
-            {(dashboard?.activeIncidentsCount ?? 0) > 0 && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-300 animate-pulse">
-                Action Required
-              </span>
-            )}
-          </div>
-          <span className="text-[11px] text-slate-400 font-mono">
+          <span className="text-[11px] text-slate-500 font-mono mt-2">
             {dashboard?.totalIncidents ?? 0} total lifetime incidents
           </span>
-          <div className={`absolute bottom-0 left-0 right-0 h-0.5 ${
+          <div className={`absolute bottom-0 left-0 right-0 h-1 ${
             (dashboard?.activeIncidentsCount ?? 0) > 0 ? 'bg-rose-500' : 'bg-emerald-500'
           }`} />
         </div>
 
         {/* Monitored Endpoints */}
-        <div className="glass-panel p-4 relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Monitored Endpoints</span>
-            <div className="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
-              <Activity className="w-4 h-4" />
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Monitored Endpoints</span>
+              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Activity className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2 mb-1">
+              <span className="text-2xl font-bold text-slate-900 font-mono">
+                {dashboard?.totalMonitoredEndpoints ?? healthChecks.length}
+              </span>
+              <span className="text-xs text-slate-500">probes</span>
             </div>
           </div>
-          <div className="flex items-baseline gap-2 mb-1">
-            <span className="text-2xl font-bold text-slate-100 font-mono">
-              {dashboard?.totalMonitoredEndpoints ?? healthChecks.length}
-            </span>
-            <span className="text-xs text-slate-400 font-mono">probes</span>
+          <div className="flex items-center gap-2 text-[11px] font-mono mt-2">
+            <span className="text-emerald-700 font-medium">{dashboard?.healthyEndpoints ?? 0} Healthy</span>
+            <span className="text-slate-300">|</span>
+            <span className="text-rose-700 font-medium">{dashboard?.downEndpoints ?? 0} Down</span>
           </div>
-          <div className="flex items-center gap-2 text-[11px] font-mono">
-            <span className="text-emerald-400">{dashboard?.healthyEndpoints ?? 0} Healthy</span>
-            <span className="text-slate-600">|</span>
-            <span className="text-rose-400">{dashboard?.downEndpoints ?? 0} Down</span>
-          </div>
-          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-500" />
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-500" />
         </div>
 
         {/* Project Uptime SLA */}
-        <div className="glass-panel p-4 relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Average Uptime SLA</span>
-            <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
-              <Clock className="w-4 h-4" />
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Average Uptime SLA</span>
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2 mb-1">
+              <span className="text-2xl font-bold text-slate-900 font-mono">
+                {dashboard?.overallUptimePercentage != null ? `${dashboard.overallUptimePercentage}%` : 'Collecting...'}
+              </span>
             </div>
           </div>
-          <div className="flex items-baseline gap-2 mb-1">
-            <span className="text-2xl font-bold text-slate-100 font-mono">
-              {dashboard?.overallUptimePercentage != null ? `${dashboard.overallUptimePercentage}%` : 'Collecting...'}
-            </span>
-          </div>
-          <span className="text-[11px] text-slate-400 font-mono">
+          <span className="text-[11px] text-slate-500 font-mono mt-2">
             {dashboard?.overallUptimePercentage != null ? 'Persisted probe metrics' : 'Min 3 probes required'}
           </span>
-          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500" />
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-indigo-500" />
         </div>
 
         {/* Alert Center Feed */}
-        <div className="glass-panel p-4 relative overflow-hidden">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">In-App Alerts</span>
-            <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-              unreadAlertsCount > 0 ? 'bg-amber-500/15 text-amber-400' : 'bg-slate-800 text-slate-400'
-            }`}>
-              <Bell className="w-4 h-4" />
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">In-App Alerts</span>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                unreadAlertsCount > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500'
+              }`}>
+                <Bell className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2 mb-1">
+              <span className="text-2xl font-bold text-slate-900 font-mono">
+                {unreadAlertsCount}
+              </span>
+              <span className="text-xs text-slate-500">unread</span>
             </div>
           </div>
-          <div className="flex items-baseline gap-2 mb-1">
-            <span className="text-2xl font-bold text-slate-100 font-mono">
-              {unreadAlertsCount}
-            </span>
-            <span className="text-xs text-slate-400 font-mono">unread</span>
-          </div>
-          <span className="text-[11px] text-slate-400 font-mono">
+          <span className="text-[11px] text-slate-500 font-mono mt-2">
             {alerts.length} total event notifications
           </span>
-          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-amber-500" />
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-500" />
         </div>
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center border-b border-white/5 gap-2">
+      <div className="flex items-center border-b border-slate-200 gap-2">
         <button
           type="button"
           onClick={() => setActiveTab('incidents')}
-          className={`px-4 py-2.5 text-xs font-mono font-medium border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-all flex items-center gap-2 ${
             activeTab === 'incidents'
-              ? 'border-rose-500 text-rose-400 bg-rose-500/5'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-rose-600 text-rose-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
           }`}
         >
           <AlertOctagon className="w-3.5 h-3.5" />
@@ -468,10 +499,10 @@ export const IncidentsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('checks')}
-          className={`px-4 py-2.5 text-xs font-mono font-medium border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-all flex items-center gap-2 ${
             activeTab === 'checks'
-              ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-blue-600 text-blue-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
@@ -481,16 +512,16 @@ export const IncidentsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('alerts')}
-          className={`px-4 py-2.5 text-xs font-mono font-medium border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-all flex items-center gap-2 ${
             activeTab === 'alerts'
-              ? 'border-amber-500 text-amber-400 bg-amber-500/5'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-amber-600 text-amber-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
           }`}
         >
           <Bell className="w-3.5 h-3.5" />
           <span>In-App Alert Center</span>
           {unreadAlertsCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 font-bold">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-100 text-amber-800 font-bold">
               {unreadAlertsCount}
             </span>
           )}
@@ -501,7 +532,7 @@ export const IncidentsPage: React.FC = () => {
       {activeTab === 'incidents' && (
         <div className="space-y-4">
           {/* Filter Bar */}
-          <div className="glass-panel p-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-1 min-w-[240px]">
               <Search className="w-3.5 h-3.5 text-slate-400 ml-1" />
               <input
@@ -509,18 +540,18 @@ export const IncidentsPage: React.FC = () => {
                 placeholder="Search incidents by endpoint, title, or root cause..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent text-xs text-slate-200 placeholder-slate-500 outline-none w-full font-mono"
+                className="bg-transparent text-xs text-slate-900 placeholder-slate-400 outline-none w-full"
               />
             </div>
 
             <div className="flex items-center gap-3">
               {/* Status Filter */}
-              <div className="flex items-center gap-1.5 text-xs font-mono">
-                <span className="text-slate-400">Status:</span>
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="text-slate-500">Status:</span>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as any)}
-                  className="bg-[#0b101b] border border-white/10 rounded px-2 py-1 text-slate-200 outline-none"
+                  className="bg-slate-50 border border-slate-300 rounded px-2.5 py-1 text-slate-700 font-medium outline-none cursor-pointer"
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="TRIGGERED">TRIGGERED</option>
@@ -530,12 +561,12 @@ export const IncidentsPage: React.FC = () => {
               </div>
 
               {/* Severity Filter */}
-              <div className="flex items-center gap-1.5 text-xs font-mono">
-                <span className="text-slate-400">Severity:</span>
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="text-slate-500">Severity:</span>
                 <select
                   value={severityFilter}
                   onChange={(e) => setSeverityFilter(e.target.value as any)}
-                  className="bg-[#0b101b] border border-white/10 rounded px-2 py-1 text-slate-200 outline-none"
+                  className="bg-slate-50 border border-slate-300 rounded px-2.5 py-1 text-slate-700 font-medium outline-none cursor-pointer"
                 >
                   <option value="ALL">All Severities</option>
                   <option value="CRITICAL">CRITICAL</option>
@@ -548,12 +579,12 @@ export const IncidentsPage: React.FC = () => {
 
           {/* Incidents Table / List */}
           {filteredIncidents.length === 0 ? (
-            <div className="glass-panel p-10 text-center space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto">
+            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-semibold text-slate-200 font-mono">Zero Incidents Reported</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
+              <h3 className="text-sm font-semibold text-slate-900">Zero Incidents Reported</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                 {incidents.length === 0
                   ? 'All monitored endpoints are operating within defined thresholds. Incidents are automatically triggered when consecutive probe failures cross threshold.'
                   : 'No incidents match the active search and status filters.'}
@@ -569,12 +600,12 @@ export const IncidentsPage: React.FC = () => {
                 return (
                   <div
                     key={incident.id}
-                    className={`glass-panel p-4 border-l-4 transition-all ${
+                    className={`bg-white border rounded-xl p-5 shadow-sm border-l-4 transition-all ${
                       isTriggered
-                        ? 'border-l-rose-500 bg-rose-950/10'
+                        ? 'border-slate-200 border-l-rose-500 bg-rose-50/20'
                         : isAcknowledged
-                        ? 'border-l-amber-500 bg-amber-950/10'
-                        : 'border-l-emerald-500'
+                        ? 'border-slate-200 border-l-amber-500 bg-amber-50/20'
+                        : 'border-slate-200 border-l-emerald-500'
                     }`}
                   >
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
@@ -582,65 +613,57 @@ export const IncidentsPage: React.FC = () => {
                       <div className="space-y-2 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           {/* Severity Badge */}
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider ${
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-wider ${
                             incident.severity === 'CRITICAL'
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
                               : incident.severity === 'MAJOR'
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                              : 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-blue-50 text-blue-700 border border-blue-200'
                           }`}>
                             {incident.severity}
                           </span>
 
                           {/* Status Badge */}
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold flex items-center gap-1.5 ${
-                            isTriggered
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse'
-                              : isAcknowledged
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          }`}>
-                            {isTriggered && <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />}
-                            {incident.status}
+                          <StatusBadge status={incident.status} size="sm" />
+
+                          {/* Endpoint Method Badge */}
+                          <MethodBadge method={incident.httpMethod} />
+
+                          <span className="text-xs font-mono font-medium text-slate-800 truncate max-w-[280px]">
+                            {incident.endpointUrl}
                           </span>
 
-                          {/* Endpoint HTTP Badge */}
-                          <div className="flex items-center gap-1.5 bg-[#0a0f19] border border-white/10 rounded px-2 py-0.5 text-xs font-mono">
-                            <span className="text-cyan-400 font-bold">{incident.httpMethod}</span>
-                            <span className="text-slate-300 truncate max-w-[280px]">{incident.endpointUrl}</span>
-                          </div>
-
-                          <span className="text-xs text-slate-400 font-mono">
-                            Check: <strong className="text-slate-200">{incident.healthCheckName}</strong>
+                          <span className="text-xs text-slate-400">
+                            Check: <strong className="text-slate-700">{incident.healthCheckName}</strong>
                           </span>
                         </div>
 
                         {/* Title & Description */}
                         <div>
-                          <h4 className="text-sm font-semibold text-slate-100 font-mono">
+                          <h4 className="text-sm font-semibold text-slate-900">
                             {incident.title}
                           </h4>
-                          <p className="text-xs text-slate-300 mt-0.5 leading-relaxed font-sans">
+                          <p className="text-xs text-slate-600 mt-0.5 leading-relaxed font-sans">
                             {incident.description}
                           </p>
                         </div>
 
                         {/* Root Cause / Resolution notes */}
                         {incident.rootCause && (
-                          <div className="p-2.5 rounded bg-black/30 border border-white/5 text-xs font-mono">
-                            <span className="text-slate-400 block mb-0.5 font-bold">Root Cause / Recovery Note:</span>
-                            <span className="text-emerald-300">{incident.rootCause}</span>
+                          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono">
+                            <span className="text-slate-500 block mb-0.5 font-bold">Root Cause / Recovery Note:</span>
+                            <span className="text-emerald-800">{incident.rootCause}</span>
                           </div>
                         )}
 
                         {/* Metadata Footer */}
-                        <div className="flex items-center gap-4 text-[11px] text-slate-400 font-mono pt-1">
+                        <div className="flex items-center gap-4 text-[11px] text-slate-500 font-mono pt-1">
                           <span>Started: {new Date(incident.startedAt).toLocaleString()}</span>
                           {incident.acknowledgedAt && (
                             <span>Ack: {new Date(incident.acknowledgedAt).toLocaleTimeString()} ({incident.acknowledgedByUsername || 'Operator'})</span>
                           )}
                           {incident.resolvedAt && (
-                            <span className="text-emerald-400">
+                            <span className="text-emerald-700 font-medium">
                               Resolved: {new Date(incident.resolvedAt).toLocaleTimeString()} ({incident.resolvedByUsername || 'Auto-recovered'})
                             </span>
                           )}
@@ -649,12 +672,22 @@ export const IncidentsPage: React.FC = () => {
 
                       {/* Right Side: Quick Action Buttons */}
                       <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleAnalyzeRootCause(incident)}
+                          disabled={rootCauseLoading}
+                          className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-800 text-xs font-medium transition-all flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                          <span>Analyze RCA</span>
+                        </button>
+
                         {isTriggered && (
                           <button
                             type="button"
                             onClick={() => handleAcknowledge(incident.id)}
                             disabled={actionLoading}
-                            className="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 text-amber-300 text-xs font-mono transition-all flex items-center gap-1.5"
+                            className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 text-xs font-medium transition-all flex items-center gap-1.5 shadow-sm"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Acknowledge</span>
@@ -666,7 +699,7 @@ export const IncidentsPage: React.FC = () => {
                             type="button"
                             onClick={() => handleOpenResolveModal(incident)}
                             disabled={actionLoading}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 text-xs font-mono transition-all flex items-center gap-1.5"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-xs font-medium transition-all flex items-center gap-1.5 shadow-sm"
                           >
                             <CheckCheck className="w-3.5 h-3.5" />
                             <span>Resolve</span>
@@ -686,13 +719,13 @@ export const IncidentsPage: React.FC = () => {
       {activeTab === 'checks' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Probes are dispatched on bounded worker threads with strict per-user quotas, timeouts, and SSRF address validation.
             </p>
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
-              className="btn-primary text-xs font-mono flex items-center gap-1.5"
+              className="btn-primary text-xs font-medium flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Health Check</span>
@@ -700,18 +733,18 @@ export const IncidentsPage: React.FC = () => {
           </div>
 
           {healthChecks.length === 0 ? (
-            <div className="glass-panel p-10 text-center space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center mx-auto">
+            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto">
                 <Sliders className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-semibold text-slate-200 font-mono">No Health Checks Configured</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
+              <h3 className="text-sm font-semibold text-slate-900">No Health Checks Configured</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                 Configure health-check schedules to continuously verify uptime, monitor latency percentiles (p50/p95/p99), and auto-trigger incidents.
               </p>
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="btn-primary text-xs font-mono inline-flex items-center gap-1.5 mt-2"
+                className="btn-primary text-xs font-medium inline-flex items-center gap-1.5 mt-2"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Configure First Check</span>
@@ -721,39 +754,26 @@ export const IncidentsPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4">
               {healthChecks.map((check) => {
                 const metrics = check.metrics;
-                const isHealthy = check.lastStatus === 'HEALTHY';
-                const isDegraded = check.lastStatus === 'DEGRADED';
-                const isDown = check.lastStatus === 'DOWN';
 
                 return (
-                  <div key={check.id} className="glass-panel p-5 space-y-4">
+                  <div key={check.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-sm hover:border-slate-300 transition-colors">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                            isHealthy
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : isDegraded
-                              ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                              : isDown
-                              ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                              : 'bg-slate-700 text-slate-300'
-                          }`}>
-                            {check.lastStatus}
-                          </span>
+                          <StatusBadge status={check.lastStatus || 'PENDING'} size="sm" />
 
-                          <span className="text-sm font-bold text-slate-100 font-mono">
+                          <span className="text-sm font-bold text-slate-900">
                             {check.name}
                           </span>
 
-                          <div className="flex items-center gap-1 bg-[#0a0f19] border border-white/10 rounded px-2 py-0.5 text-xs font-mono">
-                            <span className="text-cyan-400 font-bold">{check.httpMethod}</span>
-                            <span className="text-slate-300">{check.endpointUrl}</span>
+                          <div className="flex items-center gap-1.5">
+                            <MethodBadge method={check.httpMethod} />
+                            <span className="text-xs font-mono text-slate-700 font-medium">{check.endpointUrl}</span>
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-400 mt-1">
-                          Monitors endpoint: <strong className="text-slate-300">{check.endpointName}</strong>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Monitors endpoint: <strong className="text-slate-700">{check.endpointName}</strong>
                         </p>
                       </div>
 
@@ -762,80 +782,80 @@ export const IncidentsPage: React.FC = () => {
                           type="button"
                           onClick={() => handleTriggerCheck(check.id)}
                           disabled={actionLoading}
-                          className="btn-secondary text-xs font-mono flex items-center gap-1.5"
+                          className="btn-secondary text-xs font-medium flex items-center gap-1.5"
                           title="Execute Probe Immediately"
                         >
-                          <Play className="w-3.5 h-3.5 text-cyan-400" />
+                          <Play className="w-3.5 h-3.5 text-blue-600" />
                           <span>Run Probe</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => handleOpenHistory(check)}
-                          className="btn-secondary text-xs font-mono flex items-center gap-1.5"
+                          className="btn-secondary text-xs font-medium flex items-center gap-1.5"
                           title="View Probe History"
                         >
-                          <History className="w-3.5 h-3.5 text-slate-400" />
+                          <History className="w-3.5 h-3.5 text-slate-500" />
                           <span>History</span>
                         </button>
                       </div>
                     </div>
 
                     {/* Schedule & Threshold Specs */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-lg bg-black/20 border border-white/5 text-xs font-mono">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono">
                       <div>
-                        <span className="text-slate-500 block text-[10px]">POLL INTERVAL</span>
-                        <span className="text-slate-200">{check.intervalSeconds}s</span>
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">POLL INTERVAL</span>
+                        <span className="text-slate-800 font-medium">{check.intervalSeconds}s</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 block text-[10px]">TIMEOUT BUDGET</span>
-                        <span className="text-slate-200">{check.timeoutMs}ms</span>
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">TIMEOUT BUDGET</span>
+                        <span className="text-slate-800 font-medium">{check.timeoutMs}ms</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 block text-[10px]">FAILURE THRESHOLD</span>
-                        <span className="text-rose-400">{check.failureThreshold} consecutive</span>
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">FAILURE THRESHOLD</span>
+                        <span className="text-rose-700 font-medium">{check.failureThreshold} consecutive</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 block text-[10px]">RECOVERY THRESHOLD</span>
-                        <span className="text-emerald-400">{check.recoveryThreshold} consecutive</span>
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">RECOVERY THRESHOLD</span>
+                        <span className="text-emerald-700 font-medium">{check.recoveryThreshold} consecutive</span>
                       </div>
                     </div>
 
                     {/* Live Telemetry Metrics */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono">
-                      <div className="p-2.5 rounded bg-white/[0.02] border border-white/5">
-                        <span className="text-slate-500 block text-[10px]">UPTIME SLA</span>
-                        <span className="text-slate-200 font-bold">
+                      <div className="p-3 rounded-lg bg-slate-50/70 border border-slate-200">
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">UPTIME SLA</span>
+                        <span className="text-slate-900 font-bold">
                           {metrics?.uptimePercentage != null ? `${metrics.uptimePercentage}%` : 'Collecting...'}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded bg-white/[0.02] border border-white/5">
-                        <span className="text-slate-500 block text-[10px]">AVG LATENCY</span>
-                        <span className="text-slate-200">
+                      <div className="p-3 rounded-lg bg-slate-50/70 border border-slate-200">
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">AVG LATENCY</span>
+                        <span className="text-slate-800 font-medium">
                           {metrics?.averageLatencyMs != null ? `${metrics.averageLatencyMs}ms` : '—'}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded bg-white/[0.02] border border-white/5">
-                        <span className="text-slate-500 block text-[10px]">p50 LATENCY</span>
-                        <span className="text-slate-200">
+                      <div className="p-3 rounded-lg bg-slate-50/70 border border-slate-200">
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">p50 LATENCY</span>
+                        <span className="text-slate-800 font-medium">
                           {metrics?.p50LatencyMs != null ? `${metrics.p50LatencyMs}ms` : '—'}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded bg-white/[0.02] border border-white/5">
-                        <span className="text-slate-500 block text-[10px]">p95 LATENCY</span>
-                        <span className="text-slate-200">
+                      <div className="p-3 rounded-lg bg-slate-50/70 border border-slate-200">
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">p95 LATENCY</span>
+                        <span className="text-slate-800 font-medium">
                           {metrics?.p95LatencyMs != null ? `${metrics.p95LatencyMs}ms` : '—'}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded bg-white/[0.02] border border-white/5">
-                        <span className="text-slate-500 block text-[10px]">SUCCESS RATE</span>
-                        <span className="text-emerald-400">
+                      <div className="p-3 rounded-lg bg-slate-50/70 border border-slate-200">
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">SUCCESS RATE</span>
+                        <span className="text-emerald-700 font-bold">
                           {metrics ? `${metrics.successCount}/${metrics.totalChecks}` : '0/0'}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono pt-1">
                       <span>Last checked: {check.lastCheckedAt ? new Date(check.lastCheckedAt).toLocaleTimeString() : 'Never'}</span>
                       <span>Next probe scheduled: {check.nextCheckAt ? new Date(check.nextCheckAt).toLocaleTimeString() : 'Pending'}</span>
                     </div>
@@ -851,21 +871,21 @@ export const IncidentsPage: React.FC = () => {
       {activeTab === 'alerts' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Safe development dispatching with optional SMTP/email delivery hook and in-app alert persistence.
             </p>
-            <span className="text-xs font-mono text-cyan-400 bg-cyan-950/40 border border-cyan-500/20 px-2.5 py-1 rounded">
+            <span className="text-xs font-mono text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded font-medium">
               Channel: IN_APP & LOGGING (Safe Dev Mode)
             </span>
           </div>
 
           {alerts.length === 0 ? (
-            <div className="glass-panel p-10 text-center space-y-3">
-              <div className="w-12 h-12 rounded-xl bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
                 <Bell className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-semibold text-slate-200 font-mono">No Alerts in Feed</h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
+              <h3 className="text-sm font-semibold text-slate-900">No Alerts in Feed</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                 Alert notifications are emitted whenever an incident is triggered, escalated, or recovered.
               </p>
             </div>
@@ -874,28 +894,28 @@ export const IncidentsPage: React.FC = () => {
               {alerts.map((alert) => (
                 <div
                   key={alert.id}
-                  className={`glass-panel p-4 transition-all flex items-start justify-between gap-4 ${
-                    !alert.read ? 'border-amber-500/40 bg-amber-950/10' : 'opacity-80'
+                  className={`bg-white border rounded-xl p-4 shadow-sm transition-all flex items-start justify-between gap-4 ${
+                    !alert.read ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 opacity-90'
                   }`}
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
                         alert.severity === 'CRITICAL'
-                          ? 'bg-rose-500/20 text-rose-300'
+                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
                           : alert.severity === 'MAJOR'
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'bg-blue-500/20 text-blue-300'
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-blue-50 text-blue-700 border border-blue-200'
                       }`}>
                         {alert.severity}
                       </span>
 
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-slate-300">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-100 text-slate-600 border border-slate-200">
                         {alert.channel}
                       </span>
 
                       {!alert.read && (
-                        <span className="w-2 h-2 rounded-full bg-amber-400" title="Unread" />
+                        <span className="w-2 h-2 rounded-full bg-amber-500" title="Unread" />
                       )}
 
                       <span className="text-xs text-slate-400 font-mono">
@@ -903,10 +923,10 @@ export const IncidentsPage: React.FC = () => {
                       </span>
                     </div>
 
-                    <h4 className="text-sm font-semibold text-slate-200 font-mono">
+                    <h4 className="text-sm font-semibold text-slate-900">
                       {alert.title}
                     </h4>
-                    <p className="text-xs text-slate-300 leading-relaxed font-sans">
+                    <p className="text-xs text-slate-600 leading-relaxed font-sans">
                       {alert.message}
                     </p>
                   </div>
@@ -915,7 +935,7 @@ export const IncidentsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleMarkAlertRead(alert.id)}
-                      className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-xs font-mono text-slate-300 transition-colors shrink-0"
+                      className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-mono text-slate-700 border border-slate-200 transition-colors shrink-0"
                     >
                       Mark Read
                     </button>
@@ -929,17 +949,17 @@ export const IncidentsPage: React.FC = () => {
 
       {/* CREATE HEALTH CHECK MODAL */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="glass-panel w-full max-w-lg p-6 space-y-5 border-white/20 bg-[#0d131f] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-white font-mono flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-cyan-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-blue-600" />
                 Configure Health Check Schedule
               </h3>
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -947,7 +967,7 @@ export const IncidentsPage: React.FC = () => {
 
             <form onSubmit={handleCreateHealthCheck} className="space-y-4">
               <div>
-                <label className="block text-xs font-mono text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Health Check Name
                 </label>
                 <input
@@ -956,19 +976,19 @@ export const IncidentsPage: React.FC = () => {
                   placeholder="e.g. Auth Service Ping"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full bg-[#070b12] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Target Endpoint
                 </label>
                 <select
                   required
                   value={formData.endpointId}
                   onChange={(e) => setFormData({ ...formData, endpointId: e.target.value })}
-                  className="w-full bg-[#070b12] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
                 >
                   <option value="">Select an endpoint...</option>
                   {projectEndpoints.map((ep) => (
@@ -981,7 +1001,7 @@ export const IncidentsPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Poll Interval (seconds)
                   </label>
                   <input
@@ -990,12 +1010,12 @@ export const IncidentsPage: React.FC = () => {
                     max="3600"
                     value={formData.intervalSeconds}
                     onChange={(e) => setFormData({ ...formData, intervalSeconds: parseInt(e.target.value) || 10 })}
-                    className="w-full bg-[#070b12] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Timeout Budget (ms)
                   </label>
                   <input
@@ -1004,26 +1024,26 @@ export const IncidentsPage: React.FC = () => {
                     max="30000"
                     value={formData.timeoutMs}
                     onChange={(e) => setFormData({ ...formData, timeoutMs: parseInt(e.target.value) || 3000 })}
-                    className="w-full bg-[#070b12] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Expected Status
                   </label>
                   <input
                     type="number"
                     value={formData.expectedStatus}
                     onChange={(e) => setFormData({ ...formData, expectedStatus: parseInt(e.target.value) || 200 })}
-                    className="w-full bg-[#070b12] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Failure Threshold
                   </label>
                   <input
@@ -1032,12 +1052,12 @@ export const IncidentsPage: React.FC = () => {
                     max="20"
                     value={formData.failureThreshold}
                     onChange={(e) => setFormData({ ...formData, failureThreshold: parseInt(e.target.value) || 3 })}
-                    className="w-full bg-[#070b12] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Recovery Threshold
                   </label>
                   <input
@@ -1046,23 +1066,23 @@ export const IncidentsPage: React.FC = () => {
                     max="20"
                     value={formData.recoveryThreshold}
                     onChange={(e) => setFormData({ ...formData, recoveryThreshold: parseInt(e.target.value) || 2 })}
-                    className="w-full bg-[#070b12] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-cyan-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="btn-secondary text-xs font-mono"
+                  className="btn-secondary text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={actionLoading}
-                  className="btn-primary text-xs font-mono"
+                  className="btn-primary text-xs"
                 >
                   {actionLoading ? 'Scheduling...' : 'Create Health Check'}
                 </button>
@@ -1074,28 +1094,28 @@ export const IncidentsPage: React.FC = () => {
 
       {/* RESOLVE INCIDENT MODAL */}
       {isResolveModalOpen && selectedIncidentForResolve && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="glass-panel w-full max-w-md p-6 space-y-4 border-white/20 bg-[#0d131f] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-sm font-bold text-white font-mono flex items-center gap-2">
-                <CheckCheck className="w-4 h-4 text-emerald-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <CheckCheck className="w-4 h-4 text-emerald-600" />
                 Resolve Incident & Mark Restored
               </h3>
               <button
                 type="button"
                 onClick={() => setIsResolveModalOpen(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-300">
-              Resolving incident for: <strong className="text-white">{selectedIncidentForResolve.endpointName}</strong> ({selectedIncidentForResolve.title})
+            <p className="text-xs text-slate-600">
+              Resolving incident for: <strong className="text-slate-900">{selectedIncidentForResolve.endpointName}</strong> ({selectedIncidentForResolve.title})
             </p>
 
             <div>
-              <label className="block text-xs font-mono text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Root Cause & Remediation Notes (Optional)
               </label>
               <textarea
@@ -1103,15 +1123,15 @@ export const IncidentsPage: React.FC = () => {
                 placeholder="e.g. Upstream database pool exhaustion resolved; connection leak fixed."
                 value={resolveRootCause}
                 onChange={(e) => setResolveRootCause(e.target.value)}
-                className="w-full bg-[#070b12] border border-white/10 rounded-lg p-2.5 text-xs font-mono text-slate-200 outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-sans"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/10">
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setIsResolveModalOpen(false)}
-                className="btn-secondary text-xs font-mono"
+                className="btn-secondary text-xs"
               >
                 Cancel
               </button>
@@ -1119,7 +1139,7 @@ export const IncidentsPage: React.FC = () => {
                 type="button"
                 onClick={handleConfirmResolve}
                 disabled={actionLoading}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-medium transition-colors"
+                className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors shadow-sm"
               >
                 {actionLoading ? 'Resolving...' : 'Confirm Resolution'}
               </button>
@@ -1128,24 +1148,32 @@ export const IncidentsPage: React.FC = () => {
         </div>
       )}
 
+      <RootCauseInspectorDrawer
+        open={isRootCauseDrawerOpen}
+        loading={rootCauseLoading}
+        error={rootCauseError}
+        result={rootCauseResult}
+        onClose={() => setIsRootCauseDrawerOpen(false)}
+      />
+
       {/* PROBE EXECUTION HISTORY DRAWER */}
       {isHistoryDrawerOpen && selectedCheckForHistory && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-xl h-full bg-[#0a0e17] border-l border-white/10 p-6 flex flex-col space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-xl h-full bg-white border-l border-slate-200 p-6 flex flex-col space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-white font-mono flex items-center gap-2">
-                  <History className="w-4 h-4 text-cyan-400" />
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <History className="w-4 h-4 text-blue-600" />
                   Health Probe History
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   {selectedCheckForHistory.name} ({selectedCheckForHistory.endpointUrl})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsHistoryDrawerOpen(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1155,35 +1183,35 @@ export const IncidentsPage: React.FC = () => {
               {loadingHistory ? (
                 <LoadingSpinner message="Fetching persisted probe records..." />
               ) : historyRecords.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-8">
+                <p className="text-xs text-slate-500 text-center py-8">
                   No probe records recorded yet for this health check.
                 </p>
               ) : (
                 historyRecords.map((rec) => (
                   <div
                     key={rec.id}
-                    className={`p-3 rounded-lg border text-xs font-mono flex items-center justify-between ${
+                    className={`p-3.5 rounded-lg border text-xs font-mono flex items-center justify-between ${
                       rec.success
-                        ? 'bg-emerald-950/20 border-emerald-500/20 text-emerald-300'
-                        : 'bg-rose-950/20 border-rose-500/20 text-rose-300'
+                        ? 'bg-emerald-50/50 border-emerald-200 text-emerald-900'
+                        : 'bg-rose-50/50 border-rose-200 text-rose-900'
                     }`}
                   >
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                          rec.success ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          rec.success ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                         }`}>
                           HTTP {rec.statusCode || 'ERR'}
                         </span>
-                        <span className="text-slate-200">{rec.responseTimeMs}ms</span>
+                        <span className="text-slate-900 font-semibold">{rec.responseTimeMs}ms</span>
                       </div>
                       {rec.errorMessage && (
-                        <p className="text-[11px] text-rose-400 font-sans mt-0.5">
+                        <p className="text-[11px] text-rose-700 font-sans mt-0.5">
                           {rec.errorMessage}
                         </p>
                       )}
                     </div>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[10px] text-slate-400">
                       {new Date(rec.executedAt).toLocaleTimeString()}
                     </span>
                   </div>

@@ -3,9 +3,10 @@ package com.sentinel.modules.monitoring.service;
 import com.sentinel.modules.auth.entity.Role;
 import com.sentinel.modules.auth.entity.User;
 import com.sentinel.modules.monitoring.alert.AlertNotificationService;
+import com.sentinel.modules.ai.repository.IncidentFixHistoryRepository;
+import com.sentinel.modules.ai.repository.RootCauseReportRepository;
 import com.sentinel.modules.monitoring.entity.HealthCheck;
 import com.sentinel.modules.monitoring.entity.HealthCheckRecord;
-import com.sentinel.modules.monitoring.entity.HealthCheckStatus;
 import com.sentinel.modules.monitoring.entity.Incident;
 import com.sentinel.modules.monitoring.entity.IncidentSeverity;
 import com.sentinel.modules.monitoring.entity.IncidentStatus;
@@ -23,7 +24,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
@@ -49,6 +49,12 @@ class HealthCheckSchedulerAndIncidentDeduplicationUnitTest {
 
     @Mock
     private IncidentRepository incidentRepository;
+
+    @Mock
+    private IncidentFixHistoryRepository incidentFixHistoryRepository;
+
+    @Mock
+    private RootCauseReportRepository rootCauseReportRepository;
 
     @Mock
     private AlertNotificationRepository alertRepository;
@@ -81,6 +87,8 @@ class HealthCheckSchedulerAndIncidentDeduplicationUnitTest {
                 healthCheckRepository,
                 recordRepository,
                 incidentRepository,
+                incidentFixHistoryRepository,
+                rootCauseReportRepository,
                 alertRepository,
                 projectSecurityService,
                 endpointRepository,
@@ -180,6 +188,7 @@ class HealthCheckSchedulerAndIncidentDeduplicationUnitTest {
         assertThat(openIncident.getRootCause()).contains("automatically recovered");
 
         verify(incidentRepository).save(openIncident);
+        verify(incidentFixHistoryRepository).save(any());
         verify(alertNotificationService).sendAlert(
                 eq(testProject),
                 eq(openIncident),

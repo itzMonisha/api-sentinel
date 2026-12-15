@@ -3,6 +3,8 @@ package com.sentinel.modules.monitoring.service;
 import com.sentinel.modules.auth.entity.Role;
 import com.sentinel.modules.auth.entity.User;
 import com.sentinel.modules.auth.repository.UserRepository;
+import com.sentinel.modules.ai.repository.IncidentFixHistoryRepository;
+import com.sentinel.modules.ai.repository.RootCauseReportRepository;
 import com.sentinel.modules.monitoring.alert.AlertNotificationService;
 import com.sentinel.modules.monitoring.dto.HealthMetricsDto;
 import com.sentinel.modules.monitoring.entity.HealthCheck;
@@ -15,7 +17,6 @@ import com.sentinel.modules.monitoring.repository.HealthCheckRepository;
 import com.sentinel.modules.monitoring.repository.IncidentRepository;
 import com.sentinel.modules.project.entity.ApiEndpoint;
 import com.sentinel.modules.project.entity.Project;
-import com.sentinel.modules.project.entity.ProjectRole;
 import com.sentinel.modules.project.repository.ApiEndpointRepository;
 import com.sentinel.modules.project.service.ProjectSecurityService;
 import com.sentinel.shared.net.HttpRequestSnapshot;
@@ -51,6 +52,12 @@ class ReliabilityMonitoringUnitTest {
     private IncidentRepository incidentRepository;
 
     @Mock
+    private IncidentFixHistoryRepository incidentFixHistoryRepository;
+
+    @Mock
+    private RootCauseReportRepository rootCauseReportRepository;
+
+    @Mock
     private AlertNotificationRepository alertRepository;
 
     @Mock
@@ -83,6 +90,8 @@ class ReliabilityMonitoringUnitTest {
                 healthCheckRepository,
                 recordRepository,
                 incidentRepository,
+                incidentFixHistoryRepository,
+                rootCauseReportRepository,
                 alertRepository,
                 projectSecurityService,
                 endpointRepository,
@@ -244,6 +253,7 @@ class ReliabilityMonitoringUnitTest {
         assertThat(activeIncident.getRootCause()).contains("automatically recovered");
 
         verify(incidentRepository, times(1)).save(activeIncident);
+        verify(incidentFixHistoryRepository, times(1)).save(any());
         verify(alertNotificationService, times(1)).sendAlert(any(), any(), any(), any(), any());
     }
 }

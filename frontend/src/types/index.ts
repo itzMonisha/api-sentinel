@@ -5,6 +5,7 @@ export type NavigationTab =
   | 'test-runs'
   | 'security-scans'
   | 'incidents'
+  | 'assistant'
   | 'settings';
 
 export interface SystemHealthData {
@@ -123,6 +124,74 @@ export interface ApiEndpoint {
   testHistory?: TestHistorySummary[];
   createdAt: string;
   updatedAt: string;
+}
+
+export type GeneratedTestCategory = 'POSITIVE' | 'NEGATIVE' | 'AUTH' | 'BOUNDARY' | 'CONTRACT';
+
+export interface GeneratedTestAssertion {
+  type: string;
+  target?: string | null;
+  expected: string;
+}
+
+export interface GeneratedTestCase {
+  case_id: string;
+  name: string;
+  category: GeneratedTestCategory;
+  http_method: ApiEndpoint['httpMethod'];
+  target_path: string;
+  headers: Record<string, string>;
+  query_params: Record<string, string>;
+  request_body?: string | null;
+  assertions: GeneratedTestAssertion[];
+  rationale?: string | null;
+  safe_to_execute: boolean;
+  manual_review_reason?: string | null;
+  curl_command: string;
+  pytest_assertions: string;
+}
+
+export interface GeneratedTestSuite {
+  id: string;
+  projectId: string;
+  endpointId: string;
+  title: string;
+  status: string;
+  generationStrategy: string;
+  testCases: GeneratedTestCase[];
+  rationale?: string;
+  modelUsed?: string;
+  caseCount: number;
+  createdAt: string;
+}
+
+export interface GenerateTestSuiteInput {
+  categories?: GeneratedTestCategory[];
+  maxCases?: number;
+  openapiSnippet?: string;
+}
+
+export interface GeneratedTestRunResult {
+  test_case_id?: string | null;
+  name: string;
+  http_method: string;
+  status: 'PASSED' | 'FAILED' | 'ERROR' | 'SKIPPED';
+  http_status_code?: number | null;
+  response_time_ms: number;
+  failure_reason?: string | null;
+}
+
+export interface GeneratedTestRun {
+  project_id: string;
+  suite_id?: string | null;
+  endpoint_id?: string | null;
+  read_only_enforced: boolean;
+  dry_run: boolean;
+  total_executed: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  results: GeneratedTestRunResult[];
 }
 
 export interface CreateEndpointInput {
@@ -309,6 +378,104 @@ export interface Incident {
   resolvedByUsername?: string;
 }
 
+export interface AssistantChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AssistantSource {
+  id: string;
+  source_type: string;
+  title: string;
+  score?: number | null;
+}
+
+export interface AssistantToolResult {
+  name: string;
+  result: Record<string, unknown>;
+}
+
+export interface AssistantChatResponse {
+  session_id: string;
+  message: string;
+  sources: AssistantSource[];
+  tool_results: AssistantToolResult[];
+  read_only_tools_only: boolean;
+}
+
+export interface AssistantSessionResponse {
+  session_id: string;
+  messages: AssistantChatMessage[];
+  endpoint_id?: string | null;
+  incident_id?: string | null;
+}
+
+export interface AssistantRunbook {
+  id: string;
+  projectId: string;
+  endpointId?: string | null;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RootCauseEvidence {
+  source_type: string;
+  record_id: string;
+  summary: string;
+  timestamp?: string;
+  trace_id?: string;
+  status?: string | number;
+  duration_ms?: number;
+}
+
+export interface RootCauseCandidate {
+  category: string;
+  title: string;
+  confidence: number;
+  matched_signals: string[];
+  supporting_evidence: RootCauseEvidence[];
+  related_documents: Array<{ id?: string; title?: string; similarity?: number }>;
+  fix_steps: string[];
+  fix_diff: string;
+}
+
+export interface RootCauseReport {
+  id: string;
+  sourceType: string;
+  sourceId?: string;
+  status: string;
+  probableRootCause: string;
+  summary: string;
+  confidenceScore: number;
+  modelUsed?: string;
+  createdAt: string;
+}
+
+export interface RootCauseAnalysisInput {
+  incidentId?: string;
+  anomalyId?: string;
+  endpointId?: string;
+  traceId?: string;
+  failureSummary?: string;
+}
+
+export interface RootCauseAnalysisResult {
+  probable_root_cause: string;
+  summary: string;
+  candidates: RootCauseCandidate[];
+  evidence_citations: RootCauseEvidence[];
+  data_completeness: {
+    logs: boolean;
+    spans: boolean;
+    request_observations: boolean;
+    retrieved_documents: number;
+    partial_context: boolean;
+  };
+  report: RootCauseReport;
+}
+
 export interface AlertNotification {
   id: string;
   projectId: string;
@@ -333,6 +500,36 @@ export interface ProjectReliabilityDashboard {
   activeIncidentsCount: number;
   totalIncidents: number;
   unreadAlertsCount: number;
+}
+
+export type AnomalySeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface AnomalyTrendPoint {
+  timestamp_ms: number;
+  p95_latency_ms: number;
+  error_rate_pct: number;
+  rpm: number;
+}
+
+export interface Anomaly {
+  id: string;
+  projectId: string;
+  endpointId: string;
+  endpointName: string;
+  endpointUrl: string;
+  anomalyType: string;
+  severity: AnomalySeverity;
+  status: string;
+  anomalyScore: number;
+  baselineP95Ms?: number;
+  observedLatencyMs?: number;
+  baselineErrorRate?: number;
+  observedErrorRate?: number;
+  occurrenceCount: number;
+  summary: string;
+  metricsSnapshot: string;
+  detectedAt: string;
+  lastSeenAt: string;
 }
 
 export interface CreateHealthCheckInput {

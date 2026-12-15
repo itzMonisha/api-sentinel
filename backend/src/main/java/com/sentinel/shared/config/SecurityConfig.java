@@ -59,6 +59,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // Public API Documentation
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Internal AI endpoints authenticate with the shared service token
+                        .requestMatchers("/api/v1/internal/ai/**").permitAll()
                         // Public Authentication Endpoints
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
                         // All other management endpoints require admin role

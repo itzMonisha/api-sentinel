@@ -243,7 +243,7 @@ class DeploymentVerificationTest {
         mockMvc.perform(post("/api/v1/test-suites/{id}/runs", testSuiteId)
                         .header("Authorization", "Bearer " + authToken))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.status", isIn(List.of("QUEUED", "RUNNING", "COMPLETED", "FAILED"))));
+                .andExpect(jsonPath("$.data.status", in(List.of("QUEUED", "RUNNING", "COMPLETED", "FAILED"))));
     }
 
     @Test

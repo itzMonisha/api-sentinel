@@ -19,16 +19,16 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   onAction,
 }) => {
   return (
-    <div className="glass-panel p-10 flex flex-col items-center justify-center text-center max-w-xl mx-auto my-6 border border-white/5">
-      <div className="w-14 h-14 rounded-2xl bg-cyan-950/40 border border-cyan-500/20 flex items-center justify-center mb-5 text-cyan-400 shadow-lg shadow-cyan-950/50">
-        <Icon className="w-7 h-7" />
+    <div className="bg-white border border-slate-200 rounded-lg p-10 flex flex-col items-center justify-center text-center max-w-xl mx-auto my-6 shadow-sm">
+      <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center mb-4 text-slate-600">
+        <Icon className="w-6 h-6" />
       </div>
-      <h3 className="text-lg font-semibold text-slate-100 mb-2">{title}</h3>
-      <p className="text-sm text-slate-400 mb-5 leading-relaxed">{description}</p>
-      
+      <h3 className="text-base font-semibold text-slate-900 mb-1.5">{title}</h3>
+      <p className="text-xs text-slate-500 mb-5 leading-relaxed max-w-md">{description}</p>
+
       {phaseNote && (
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-white/[0.03] border border-white/5 text-xs text-cyan-300 font-mono mb-6">
-          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-600 font-mono mb-5">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
           {phaseNote}
         </div>
       )}
@@ -37,7 +37,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <button
           type="button"
           onClick={onAction}
-          className="btn-primary text-xs tracking-wide uppercase font-mono"
+          className="btn-primary text-xs"
         >
           {actionText}
         </button>

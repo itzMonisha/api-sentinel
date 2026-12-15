@@ -105,6 +105,27 @@ public class AssertionEngine {
                     }
                 }
 
+                case STATUS_CODE_IN_RANGE -> {
+                    String expected = def.getExpected() != null ? def.getExpected().trim() : "";
+                    String[] bounds = expected.split("-", 2);
+                    Integer lowerBound = parseStatusBound(bounds, 0);
+                    Integer upperBound = parseStatusBound(bounds, 1);
+                    int actualCode = response.getStatusCode();
+                    boolean validRange = lowerBound != null
+                            && upperBound != null
+                            && lowerBound >= 100
+                            && upperBound <= 599
+                            && lowerBound <= upperBound;
+                    boolean passed = validRange && actualCode >= lowerBound && actualCode <= upperBound;
+                    results.add(passed
+                            ? AssertionResult.pass(
+                                    type.name(), null, expected, String.valueOf(actualCode),
+                                    "HTTP status is within " + expected)
+                            : AssertionResult.fail(
+                                    type.name(), null, expected, String.valueOf(actualCode),
+                                    validRange ? "HTTP status is outside " + expected : "Expected status range is invalid"));
+                }
+
                 case RESPONSE_TIME_BELOW -> {
                     long thresholdMs = parseLong(def.getExpected(), 10000L);
                     long actualMs = response.getResponseTimeMs();
@@ -372,6 +393,17 @@ public class AssertionEngine {
             return Long.parseLong(val.trim());
         } catch (Exception e) {
             return defaultVal;
+        }
+    }
+
+    private Integer parseStatusBound(String[] bounds, int index) {
+        if (bounds.length != 2) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(bounds[index].trim());
+        } catch (NumberFormatException exception) {
+            return null;
         }
     }
 }

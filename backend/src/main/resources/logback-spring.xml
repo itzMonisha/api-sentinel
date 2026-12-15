@@ -2,7 +2,7 @@
 <configuration>
     <!-- Custom conversion rule to redact sensitive tokens, credentials, and passwords -->
     <conversionRule conversionWord="maskedMsg"
-                    converterClass="com.sentinel.shared.logging.MaskingMessageConverter" />
+                    class="com.sentinel.shared.logging.MaskingMessageConverter" />
 
     <!-- Local Console Appender -->
     <springProfile name="local,default,test">

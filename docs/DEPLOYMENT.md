@@ -1,8 +1,10 @@
 # API Sentinel — Production Deployment & Operations Guide
 
 > **Version:** 1.0.0  
-> **Target Environment:** Managed PostgreSQL 16+, Spring Boot 3.3+ (Java 21 LTS), React 18 SPA (Nginx)  
+> **Target Environment:** MySQL 8+, Spring Boot 3.3+ (Java 17), React SPA (Nginx), FastAPI, Redis
 > **Security Baseline:** OWASP API Security Top 10, Zero-Trust Outbound Scanning, TLS 1.2/1.3, Secret Redaction
+
+> **Current-stack deployment:** For the repository's Docker Compose/AWS topology, required environment, and production smoke checks, use [DEPLOYMENT_AWS.md](./DEPLOYMENT_AWS.md). That guide reflects the current MySQL-based Compose stack and its FastAPI/Redis/Qdrant dependencies.
 
 ---
 

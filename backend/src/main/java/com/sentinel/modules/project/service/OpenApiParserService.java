@@ -2,7 +2,6 @@ package com.sentinel.modules.project.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sentinel.modules.project.dto.CreateEndpointRequest;
 import com.sentinel.modules.project.dto.EndpointResponse;
 import com.sentinel.modules.project.dto.OpenApiEndpointPreview;
 import com.sentinel.modules.project.dto.OpenApiImportRequest;
@@ -20,7 +19,6 @@ import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
-import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.parameters.RequestBody;
 import io.swagger.v3.oas.models.responses.ApiResponse;

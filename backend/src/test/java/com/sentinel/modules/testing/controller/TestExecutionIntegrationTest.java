@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentinel.modules.auth.entity.Role;
 import com.sentinel.modules.auth.entity.User;
 import com.sentinel.modules.auth.repository.UserRepository;
-import com.sentinel.modules.project.dto.CreateEndpointRequest;
 import com.sentinel.modules.project.entity.ApiEndpoint;
 import com.sentinel.modules.project.entity.Project;
 import com.sentinel.modules.project.entity.ProjectRole;
@@ -24,7 +23,6 @@ import com.sentinel.modules.testing.repository.TestResultRepository;
 import com.sentinel.modules.testing.repository.TestRunRepository;
 import com.sentinel.modules.testing.repository.TestSuiteRepository;
 import com.sentinel.shared.security.JwtTokenProvider;
-import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -47,7 +45,6 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -412,13 +409,10 @@ class TestExecutionIntegrationTest {
         // ==========================================
         // Step 5: Verify Granular Persisted Results (GET /api/v1/test-runs/{id}/results)
         // ==========================================
-        MvcResult resultsListResult = mockMvc.perform(get("/api/v1/test-runs/" + runId + "/results")
+        mockMvc.perform(get("/api/v1/test-runs/" + runId + "/results")
                         .header("Authorization", "Bearer " + tokenAlice))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(5)))
-                .andReturn();
-
-        String resultsJson = resultsListResult.getResponse().getContentAsString();
+                .andExpect(jsonPath("$.data", hasSize(5)));
 
         // Check Case 1: PASSED with 7 passing checks
         mockMvc.perform(get("/api/v1/test-runs/" + runId + "/results")

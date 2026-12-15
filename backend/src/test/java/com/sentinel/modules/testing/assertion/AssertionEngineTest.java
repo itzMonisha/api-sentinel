@@ -52,6 +52,28 @@ class AssertionEngineTest {
     }
 
     @Test
+    @DisplayName("Evaluate bounded status-code ranges")
+    void shouldEvaluateStatusCodeRanges() {
+        HttpResponseSnapshot response = new HttpResponseSnapshot(
+                429, Map.of(), "{}", 120, false, null, true
+        );
+
+        List<AssertionResult> results = assertionEngine.evaluate(
+                List.of(AssertionDefinition.of(AssertionType.STATUS_CODE_IN_RANGE, "400-499")),
+                response,
+                null
+        );
+        List<AssertionResult> invalidRange = assertionEngine.evaluate(
+                List.of(AssertionDefinition.of(AssertionType.STATUS_CODE_IN_RANGE, "bad")),
+                response,
+                null
+        );
+
+        assertThat(results.get(0).isPassed()).isTrue();
+        assertThat(invalidRange.get(0).isPassed()).isFalse();
+    }
+
+    @Test
     @DisplayName("Evaluate RESPONSE_TIME_BELOW assertion")
     void shouldEvaluateResponseTimeBelow() {
         HttpResponseSnapshot response = new HttpResponseSnapshot(

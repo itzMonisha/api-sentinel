@@ -61,6 +61,19 @@ class DatabaseUrlEnvironmentPostProcessorTest {
     }
 
     @Test
+    @DisplayName("Converts standard mysql:// cloud URL to Spring Boot JDBC properties with decoded credentials and MySQL driver")
+    void shouldConvertMysqlUri() {
+        String raw = "mysql://sentinel_user:secret%40pass123@mysql.internal:3306/api_sentinel?serverTimezone=UTC";
+        Map<String, Object> props = DatabaseUrlEnvironmentPostProcessor.parseDatabaseUrl(raw);
+
+        assertThat(props)
+                .containsEntry("spring.datasource.url", "jdbc:mysql://mysql.internal:3306/api_sentinel?serverTimezone=UTC")
+                .containsEntry("spring.datasource.username", "sentinel_user")
+                .containsEntry("spring.datasource.password", "secret@pass123")
+                .containsEntry("spring.datasource.driver-class-name", "com.mysql.cj.jdbc.Driver");
+    }
+
+    @Test
     @DisplayName("Does nothing when no DATABASE_URL or SPRING_DATASOURCE_URL is present")
     void shouldDoNothingWhenNoUrlConfigured() {
         MockEnvironment env = new MockEnvironment();

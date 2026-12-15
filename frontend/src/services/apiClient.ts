@@ -19,10 +19,17 @@ import {
   Incident,
   IncidentStatus,
   AlertNotification,
+  Anomaly,
   ProjectReliabilityDashboard,
   CreateHealthCheckInput,
   UpdateHealthCheckInput,
   ResolveIncidentInput,
+  RootCauseAnalysisInput,
+  RootCauseAnalysisResult,
+  RootCauseReport,
+  GeneratedTestSuite,
+  GenerateTestSuiteInput,
+  GeneratedTestRun,
   TestSuite,
   CreateTestSuiteInput,
   UpdateTestSuiteInput,
@@ -32,7 +39,10 @@ import {
   TestRun,
   TestResult,
   User,
-  AuthResponse
+  AuthResponse,
+  AssistantChatResponse,
+  AssistantSessionResponse,
+  AssistantRunbook
 } from '../types';
 
 export class ApiClient {
@@ -263,6 +273,48 @@ export class ApiClient {
       headers: await this.getHeaders(),
     });
     return this.handleResponse<ApiEndpoint>(res);
+  }
+
+  public static async generateTestSuite(
+    projectId: string,
+    endpointId: string,
+    input: GenerateTestSuiteInput
+  ): Promise<GeneratedTestSuite> {
+    await this.ensureAuthenticated();
+    const res = await fetch(
+      `${this.baseUrl}/api/v1/projects/${projectId}/endpoints/${endpointId}/generated-test-suites`,
+      {
+        method: 'POST',
+        headers: await this.getHeaders(),
+        body: JSON.stringify(input),
+      }
+    );
+    return this.handleResponse<GeneratedTestSuite>(res);
+  }
+
+  public static async listGeneratedTestSuites(projectId: string): Promise<GeneratedTestSuite[]> {
+    await this.ensureAuthenticated();
+    const res = await fetch(`${this.baseUrl}/api/v1/projects/${projectId}/generated-test-suites`, {
+      headers: await this.getHeaders(),
+    });
+    return this.handleResponse<GeneratedTestSuite[]>(res);
+  }
+
+  public static async runGeneratedTestSuite(
+    projectId: string,
+    suiteId: string,
+    input: { maxCases?: number; dryRun?: boolean } = {}
+  ): Promise<GeneratedTestRun> {
+    await this.ensureAuthenticated();
+    const res = await fetch(
+      `${this.baseUrl}/api/v1/projects/${projectId}/generated-test-suites/${suiteId}/run-via-mcp`,
+      {
+        method: 'POST',
+        headers: await this.getHeaders(),
+        body: JSON.stringify(input),
+      }
+    );
+    return this.handleResponse<GeneratedTestRun>(res);
   }
 
   public static async createEndpoint(projectId: string, data: CreateEndpointInput): Promise<ApiEndpoint> {
@@ -516,6 +568,74 @@ export class ApiClient {
     return this.handleResponse<Incident>(res);
   }
 
+  public static async analyzeRootCause(
+    projectId: string,
+    input: RootCauseAnalysisInput,
+  ): Promise<RootCauseAnalysisResult> {
+    await this.ensureAuthenticated();
+    const res = await fetch(`${this.baseUrl}/api/v1/projects/${projectId}/root-cause/analyze`, {
+      method: 'POST',
+      headers: await this.getHeaders(),
+      body: JSON.stringify(input),
+    });
+    return this.handleResponse<RootCauseAnalysisResult>(res);
+  }
+
+  public static async getRootCauseReports(projectId: string): Promise<RootCauseReport[]> {
+    await this.ensureAuthenticated();
+    const res = await fetch(`${this.baseUrl}/api/v1/projects/${projectId}/root-cause-reports`, {
+      method: 'GET',
+      headers: await this.getHeaders(),
+    });
+    return this.handleResponse<RootCauseReport[]>(res);
+  }
+
+  public static async chatWithAssistant(
+    projectId: string,
+    input: { sessionId?: string; message: string; endpointId?: string; incidentId?: string }
+  ): Promise<AssistantChatResponse> {
+    await this.ensureAuthenticated();
+    const res = await fetch(`${this.baseUrl}/api/v1/projects/${projectId}/assistant/chat`, {
+      method: 'POST',
+      headers: await this.getHeaders(),
+      body: JSON.stringify(input),
+    });
+    return this.handleResponse<AssistantChatResponse>(res);
+  }
+
+  public static async getAssistantSession(
+    projectId: string,
+    sessionId: string
+  ): Promise<AssistantSessionResponse> {
+    await this.ensureAuthenticated();
+    const res = await fetch(
+      `${this.baseUrl}/api/v1/projects/${projectId}/assistant/sessions/${sessionId}`,
+      { headers: await this.getHeaders() }
+    );
+    return this.handleResponse<AssistantSessionResponse>(res);
+  }
+
+  public static async listAssistantRunbooks(projectId: string): Promise<AssistantRunbook[]> {
+    await this.ensureAuthenticated();
+    const res = await fetch(`${this.baseUrl}/api/v1/projects/${projectId}/assistant/runbooks`, {
+      headers: await this.getHeaders(),
+    });
+    return this.handleResponse<AssistantRunbook[]>(res);
+  }
+
+  public static async createAssistantRunbook(
+    projectId: string,
+    input: { endpointId?: string; title: string; content: string }
+  ): Promise<AssistantRunbook> {
+    await this.ensureAuthenticated();
+    const res = await fetch(`${this.baseUrl}/api/v1/projects/${projectId}/assistant/runbooks`, {
+      method: 'POST',
+      headers: await this.getHeaders(),
+      body: JSON.stringify(input),
+    });
+    return this.handleResponse<AssistantRunbook>(res);
+  }
+
   public static async getProjectAlerts(projectId: string): Promise<AlertNotification[]> {
     await this.ensureAuthenticated();
     const res = await fetch(`${this.baseUrl}/api/v1/projects/${projectId}/alerts`, {
@@ -523,6 +643,18 @@ export class ApiClient {
       headers: await this.getHeaders(),
     });
     return this.handleResponse<AlertNotification[]>(res);
+  }
+
+  public static async getProjectAnomalies(projectId: string, status = 'OPEN'): Promise<Anomaly[]> {
+    await this.ensureAuthenticated();
+    const res = await fetch(
+      `${this.baseUrl}/api/v1/projects/${projectId}/anomalies?status=${encodeURIComponent(status)}`,
+      {
+        method: 'GET',
+        headers: await this.getHeaders(),
+      }
+    );
+    return this.handleResponse<Anomaly[]>(res);
   }
 
   public static async markAlertRead(alertId: string): Promise<void> {

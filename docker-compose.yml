@@ -1,29 +1,111 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: api-sentinel-postgres
+  mysql:
+    image: mysql:8.0
+    container_name: api-sentinel-mysql
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${DB_NAME:-api_sentinel}
-      POSTGRES_USER: ${DB_USER:-sentinel_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-sentinel_secret_change_in_production}
-      PGDATA: /var/lib/postgresql/data/pgdata
+      MYSQL_DATABASE: "${DB_NAME:-api_sentinel}"
+      MYSQL_USER: "${DB_USER:-sentinel_user}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-monisha}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-monisha}"
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${DB_PORT:-3307}:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - mysql_data:/var/lib/mysql
+      - ./infra/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sentinel_user} -d ${DB_NAME:-api_sentinel}"]
+      test: [ "CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"${MYSQL_ROOT_PASSWORD:-monisha}\"" ]
       interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 15s
+    networks:
+      - sentinel-net
+
+  redis:
+    image: api-sentinel-redis:local
+    build:
+      context: ./infra/redis
+      args:
+        REDIS_BASE_IMAGE: redis:7-alpine
+    container_name: api-sentinel-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-local-redis-password-change-me}"
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sentinel-net
+
+  qdrant:
+    image: api-sentinel-qdrant:local
+    build:
+      context: ./infra/qdrant
+      args:
+        QDRANT_BASE_IMAGE: qdrant/qdrant:v1.13.6
+    container_name: api-sentinel-qdrant
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: "${QDRANT_API_KEY:-local-qdrant-key}"
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://localhost:6333/healthz" ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    networks:
+      - sentinel-net
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: api-sentinel-ai
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      REDIS_URL: "redis://:${REDIS_PASSWORD:-local-redis-password-change-me}@redis:6379/0"
+      BACKEND_BASE_URL: "http://host.docker.internal:8080"
+      INTERNAL_SERVICE_TOKEN: "${AI_INTERNAL_TOKEN:-dev-internal-token-change-in-prod}"
+      QDRANT_URL: "http://qdrant:6333"
+      QDRANT_API_KEY: "${QDRANT_API_KEY:-local-qdrant-key}"
+      QDRANT_COLLECTION: "${QDRANT_COLLECTION:-assistant_memory}"
+      CHAT_LLM_BASE_URL: "${CHAT_LLM_BASE_URL:-http://host.docker.internal:11434/v1}"
+      CHAT_LLM_API_KEY: "${CHAT_LLM_API_KEY:-}"
+      CHAT_LLM_MODEL: "${CHAT_LLM_MODEL:-local-model}"
+    ports:
+      - "${AI_SERVICE_PORT:-8001}:8001"
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/healthz')" ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     networks:
       - sentinel-net
 
 volumes:
-  postgres_data:
+  mysql_data:
+    driver: local
+  redis_data:
+    driver: local
+  qdrant_data:
     driver: local
 
 networks:

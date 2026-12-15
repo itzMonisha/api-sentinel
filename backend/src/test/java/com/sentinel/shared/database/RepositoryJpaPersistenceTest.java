@@ -5,7 +5,6 @@ import com.sentinel.modules.auth.entity.User;
 import com.sentinel.modules.auth.repository.UserRepository;
 import com.sentinel.modules.monitoring.entity.HealthCheck;
 import com.sentinel.modules.monitoring.entity.HealthCheckRecord;
-import com.sentinel.modules.monitoring.entity.HealthCheckStatus;
 import com.sentinel.modules.monitoring.entity.Incident;
 import com.sentinel.modules.monitoring.entity.IncidentSeverity;
 import com.sentinel.modules.monitoring.entity.IncidentStatus;
@@ -16,12 +15,9 @@ import com.sentinel.modules.project.entity.ApiEndpoint;
 import com.sentinel.modules.project.entity.Project;
 import com.sentinel.modules.project.repository.ApiEndpointRepository;
 import com.sentinel.modules.project.repository.ProjectRepository;
-import com.sentinel.modules.testing.dto.AssertionDefinition;
-import com.sentinel.modules.testing.entity.AssertionType;
 import com.sentinel.modules.testing.entity.TestCase;
 import com.sentinel.modules.testing.entity.TestSuite;
 import com.sentinel.modules.testing.repository.TestCaseRepository;
-import com.sentinel.modules.testing.repository.TestSuiteRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,9 +49,6 @@ class RepositoryJpaPersistenceTest {
 
     @Autowired
     private ApiEndpointRepository endpointRepository;
-
-    @Autowired
-    private TestSuiteRepository testSuiteRepository;
 
     @Autowired
     private TestCaseRepository testCaseRepository;

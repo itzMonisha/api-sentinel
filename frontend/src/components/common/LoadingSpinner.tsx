@@ -8,11 +8,10 @@ interface LoadingSpinnerProps {
 export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ message = 'Connecting to API Sentinel core...' }) => {
   return (
     <div className="flex flex-col items-center justify-center p-12 text-center">
-      <div className="relative mb-4">
-        <Loader2 className="w-10 h-10 text-cyan-400 animate-spin" />
-        <div className="absolute inset-0 rounded-full blur-md bg-cyan-400/20" />
+      <div className="mb-3">
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
       </div>
-      <p className="text-sm text-slate-400 font-mono tracking-wide">{message}</p>
+      <p className="text-xs text-slate-500 font-medium tracking-wide">{message}</p>
     </div>
   );
 };

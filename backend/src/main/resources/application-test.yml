@@ -18,6 +18,15 @@ spring:
   flyway:
     enabled: false
 
+api-sentinel:
+  monitoring:
+    scheduler-enabled: false
+
+management:
+  health:
+    redis:
+      enabled: false
+
 logging:
   level:
     root: WARN

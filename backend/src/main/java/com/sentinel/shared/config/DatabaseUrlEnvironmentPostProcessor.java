@@ -60,6 +60,48 @@ public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProce
             return properties;
         }
 
+        if (rawUrl.startsWith("mysql://")) {
+            try {
+                URI uri = URI.create(rawUrl);
+                String userInfo = uri.getUserInfo();
+                if (userInfo != null && !userInfo.isEmpty()) {
+                    String[] credentials = userInfo.split(":", 2);
+                    if (credentials.length > 0 && !credentials[0].isEmpty()) {
+                        properties.put("spring.datasource.username", URLDecoder.decode(credentials[0], StandardCharsets.UTF_8));
+                    }
+                    if (credentials.length > 1) {
+                        properties.put("spring.datasource.password", URLDecoder.decode(credentials[1], StandardCharsets.UTF_8));
+                    }
+                }
+
+                String host = uri.getHost();
+                int port = uri.getPort() != -1 ? uri.getPort() : 3306;
+                String path = uri.getPath() != null ? uri.getPath() : "";
+                if (path.startsWith("/")) {
+                    path = path.substring(1);
+                }
+
+                String query = uri.getQuery();
+                StringBuilder jdbcUrl = new StringBuilder("jdbc:mysql://")
+                        .append(host)
+                        .append(":")
+                        .append(port)
+                        .append("/")
+                        .append(path);
+
+                if (query != null && !query.isEmpty()) {
+                    jdbcUrl.append("?").append(query);
+                } else {
+                    jdbcUrl.append("?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8");
+                }
+
+                properties.put("spring.datasource.url", jdbcUrl.toString());
+                properties.put("spring.datasource.driver-class-name", "com.mysql.cj.jdbc.Driver");
+            } catch (Exception e) {
+                properties.put("spring.datasource.url", "jdbc:" + rawUrl);
+            }
+        }
+
         if (rawUrl.startsWith("postgres://") || rawUrl.startsWith("postgresql://")) {
             try {
                 // Ensure URI parsing by normalizing scheme to a standard prefix if needed

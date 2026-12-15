@@ -9,13 +9,15 @@ import {
   ExternalLink, 
   Clock, 
   ShieldCheck, 
-  AlertCircle,
-  X
+  X,
+  Building2
 } from 'lucide-react';
 import { ApiClient } from '../services/apiClient';
 import { Project, CreateProjectInput, UpdateProjectInput } from '../types';
 import { EmptyState } from '../components/common/EmptyState';
 import { Pagination } from '../components/common/Pagination';
+import { ErrorBanner } from '../components/common/ErrorBanner';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 
 interface ProjectsPageProps {
   onNavigateToEndpoints?: (projectId: string) => void;
@@ -51,12 +53,12 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
     try {
       setLoading(true);
       setError(null);
-      const res = await ApiClient.listProjects(search || undefined, currentPage, pageSize);
-      setProjects(res.content);
+      const res = await ApiClient.listProjects(search.trim() || undefined, currentPage, pageSize);
+      setProjects(res.content || []);
       setTotalPages(res.totalPages || 1);
       setTotalElements(res.totalElements || 0);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch projects');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch projects');
     } finally {
       setLoading(false);
     }
@@ -83,8 +85,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
       setIsCreateOpen(false);
       setCreateForm({ name: '', slug: '', description: '' });
       await loadProjects();
-    } catch (err: any) {
-      setCreateError(err.message || 'Failed to create project');
+    } catch (err: unknown) {
+      setCreateError(err instanceof Error ? err.message : 'Failed to create project');
     } finally {
       setCreateLoading(false);
     }
@@ -105,8 +107,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
       });
       setEditingProject(null);
       await loadProjects();
-    } catch (err: any) {
-      setEditError(err.message || 'Failed to update project');
+    } catch (err: unknown) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update project');
     } finally {
       setEditLoading(false);
     }
@@ -119,8 +121,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
       await ApiClient.deleteProject(deletingProject.id);
       setDeletingProject(null);
       await loadProjects();
-    } catch (err: any) {
-      setError(err.message || 'Failed to delete project');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to delete project');
     } finally {
       setDeleteLoading(false);
     }
@@ -129,24 +131,26 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header and Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h2 className="text-xl font-bold text-slate-100 font-mono tracking-tight flex items-center gap-2">
-            <FolderKanban className="w-5 h-5 text-cyan-400" />
-            Projects & Workspaces
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            Projects Registry
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
-            Group APIs, enforce multi-tenant isolation, and govern role-based access.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Multi-tenant API workspaces, RBAC boundaries, and OpenAPI inventory scopes.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search projects..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(0);
+              }}
               className="input-field pl-9 pr-3 py-1.5 text-xs w-48 sm:w-64"
             />
           </div>
@@ -156,79 +160,90 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
               setCreateError(null);
               setIsCreateOpen(true);
             }}
-            className="btn-primary text-xs font-mono"
+            className="btn-primary text-xs"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Project</span>
+            <span>Create Project</span>
           </button>
         </div>
       </div>
 
       {/* Global Error Banner */}
-      {error && (
-        <div className="p-4 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-3">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onRetry={loadProjects} />}
 
       {/* Loading state */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="glass-panel p-5 animate-pulse space-y-4">
-              <div className="h-5 bg-white/5 rounded w-1/2" />
-              <div className="h-4 bg-white/5 rounded w-3/4" />
-              <div className="h-8 bg-white/5 rounded w-full mt-4" />
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="bg-white border border-slate-200 rounded-lg p-5 animate-pulse space-y-4 shadow-xs">
+              <div className="flex justify-between items-center">
+                <div className="h-5 bg-slate-200 rounded w-2/3" />
+                <div className="h-4 bg-slate-100 rounded w-16" />
+              </div>
+              <div className="h-4 bg-slate-100 rounded w-1/3" />
+              <div className="h-10 bg-slate-100 rounded w-full" />
+              <div className="h-8 bg-slate-100 rounded w-full mt-4" />
             </div>
           ))}
         </div>
       ) : projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title={search ? 'No Matching Projects' : 'No Projects Found'}
+          title={search ? 'No Matching Projects Found' : 'No Projects Registered'}
           description={
             search
-              ? `No projects matched the search term "${search}". Clear the search query to see all workspaces.`
-              : 'Create your first project workspace to start registering API endpoints and importing OpenAPI specifications.'
+              ? `No projects matched "${search}". Clear your search query to view all available workspaces.`
+              : 'Create your first project workspace to begin registering API endpoints, monitoring probes, and running contract tests.'
           }
-          actionText="Create Project"
-          onAction={() => setIsCreateOpen(true)}
+          actionText={search ? 'Clear Search' : 'Create First Project'}
+          onAction={() => {
+            if (search) {
+              setSearch('');
+              setCurrentPage(0);
+            } else {
+              setIsCreateOpen(true);
+            }
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {projects.map((project) => (
             <div
               key={project.id}
-              className="glass-panel p-5 flex flex-col justify-between hover:border-cyan-500/30 transition-all group"
+              className="bg-white border border-slate-200 rounded-lg p-5 shadow-xs hover:border-slate-300 hover:shadow-sm transition-all flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-start justify-between gap-3 mb-2">
-                  <h3 className="font-semibold text-slate-100 text-base group-hover:text-cyan-300 transition-colors">
-                    {project.name}
-                  </h3>
-                  <span className="badge badge-neutral text-[10px] font-mono tracking-wider flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-cyan-400" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-7 rounded-md bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+                      <Building2 className="w-3.5 h-3.5" />
+                    </div>
+                    <h3 className="font-semibold text-slate-900 text-sm truncate group-hover:text-blue-600 transition-colors">
+                      {project.name}
+                    </h3>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                    <ShieldCheck className="w-3 h-3 text-blue-600" />
                     {project.userRole}
                   </span>
                 </div>
 
-                <div className="text-[11px] font-mono text-cyan-400/80 mb-3 bg-cyan-950/20 px-2 py-0.5 rounded border border-cyan-500/10 inline-block">
+                <div className="text-[11px] font-mono text-slate-600 mb-3 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 inline-block">
                   /{project.slug}
                 </div>
 
-                <p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed">
-                  {project.description || 'No description provided for this workspace.'}
+                <p className="text-xs text-slate-500 line-clamp-2 mb-4 leading-relaxed min-h-[32px]">
+                  {project.description || 'No description configured for this workspace.'}
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-white/5 space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="pt-3.5 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="flex items-center gap-1.5 font-mono text-[11px]">
-                    <Network className="w-3.5 h-3.5 text-cyan-400" />
-                    <span className="font-semibold text-slate-200">{project.endpointCount}</span> endpoints
+                    <Network className="w-3.5 h-3.5 text-blue-600" />
+                    <span className="font-semibold text-slate-900">{project.endpointCount}</span> endpoints
                   </span>
-                  <span className="flex items-center gap-1 text-[11px] text-slate-500">
+                  <span className="flex items-center gap-1 text-[11px] text-slate-400 font-mono">
                     <Clock className="w-3 h-3" />
                     {new Date(project.createdAt).toLocaleDateString()}
                   </span>
@@ -238,7 +253,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
                   <button
                     type="button"
                     onClick={() => onNavigateToEndpoints && onNavigateToEndpoints(project.id)}
-                    className="flex-1 py-1.5 px-3 rounded-md bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/20 text-cyan-300 text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors"
+                    className="flex-1 py-1.5 px-3 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>Endpoints</span>
@@ -253,16 +268,18 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
                           setEditForm({ name: project.name, description: project.description || '' });
                           setEditError(null);
                         }}
-                        className="p-1.5 rounded-md hover:bg-white/10 text-slate-400 hover:text-slate-200 transition-colors"
+                        className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors border border-slate-200"
                         title="Edit Project"
+                        aria-label="Edit project"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeletingProject(project)}
-                        className="p-1.5 rounded-md hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors"
+                        className="p-1.5 rounded-md hover:bg-rose-50 text-slate-500 hover:text-rose-600 transition-colors border border-slate-200"
                         title="Delete Project"
+                        aria-label="Delete project"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -286,77 +303,80 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
 
       {/* Create Project Modal */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-panel w-full max-w-md p-6 border-white/10 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-md p-6 relative">
             <button
               type="button"
               onClick={() => setIsCreateOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
+              aria-label="Close modal"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold text-slate-100 font-mono mb-1 flex items-center gap-2">
-              <FolderKanban className="w-5 h-5 text-cyan-400" />
-              Create Project
-            </h3>
-            <p className="text-xs text-slate-400 mb-5">
-              Workspaces isolate APIs, test suites, and incident reports.
-            </p>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+                <FolderKanban className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Create Project Workspace</h3>
+                <p className="text-xs text-slate-500">Group endpoints and configure multi-tenant isolation</p>
+              </div>
+            </div>
 
             {createError && (
-              <div className="mb-4 p-3 rounded bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+              <div className="mb-4 p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono">
                 {createError}
               </div>
             )}
 
             <form onSubmit={handleCreateSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  Project Name <span className="text-rose-400">*</span>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Project Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Core Billing Service"
+                  placeholder="e.g. Payments Gateway API"
                   value={createForm.name}
                   onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                  className="input-field"
                   required
+                  className="input-field text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   Slug (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. core-billing-service"
+                  placeholder="e.g. payments-api"
                   value={createForm.slug || ''}
                   onChange={(e) => setCreateForm({ ...createForm, slug: e.target.value })}
-                  className="input-field font-mono text-xs"
+                  className="input-field text-xs font-mono"
                 />
-                <span className="text-[11px] text-slate-500 mt-1 block">
-                  Leave blank to auto-generate from the project name.
-                </span>
+                <p className="text-[11px] text-slate-400 mt-1">Unique URL-safe identifier. Autogenerated if empty.</p>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  Description
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Description (Optional)
                 </label>
                 <textarea
-                  placeholder="Short description of this API service or workspace..."
+                  placeholder="Describe the scope, service ownership or environments..."
                   value={createForm.description || ''}
                   onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                  className="input-field h-24 resize-none"
+                  rows={3}
+                  className="input-field text-xs resize-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/5">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
+                  disabled={createLoading}
                   className="btn-secondary text-xs"
                 >
                   Cancel
@@ -364,9 +384,9 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
                 <button
                   type="submit"
                   disabled={createLoading}
-                  className="btn-primary text-xs font-mono"
+                  className="btn-primary text-xs"
                 >
-                  {createLoading ? 'Creating...' : 'Create Project'}
+                  {createLoading ? 'Creating Workspace...' : 'Create Workspace'}
                 </button>
               </div>
             </form>
@@ -376,59 +396,64 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
 
       {/* Edit Project Modal */}
       {editingProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-panel w-full max-w-md p-6 border-white/10 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-md p-6 relative">
             <button
               type="button"
               onClick={() => setEditingProject(null)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
+              aria-label="Close edit modal"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold text-slate-100 font-mono mb-1 flex items-center gap-2">
-              <Edit3 className="w-5 h-5 text-cyan-400" />
-              Edit Project
-            </h3>
-            <p className="text-xs text-slate-400 mb-5">
-              Update workspace name and overview.
-            </p>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+                <Edit3 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Edit Project Workspace</h3>
+                <p className="text-xs text-slate-500">Update workspace metadata and descriptions</p>
+              </div>
+            </div>
 
             {editError && (
-              <div className="mb-4 p-3 rounded bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+              <div className="mb-4 p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono">
                 {editError}
               </div>
             )}
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  Project Name <span className="text-rose-400">*</span>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Project Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="input-field"
                   required
+                  className="input-field text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   Description
                 </label>
                 <textarea
                   value={editForm.description || ''}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                  className="input-field h-24 resize-none"
+                  rows={3}
+                  className="input-field text-xs resize-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/5">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setEditingProject(null)}
+                  disabled={editLoading}
                   className="btn-secondary text-xs"
                 >
                   Cancel
@@ -436,7 +461,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
                 <button
                   type="submit"
                   disabled={editLoading}
-                  className="btn-primary text-xs font-mono"
+                  className="btn-primary text-xs"
                 >
                   {editLoading ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -446,38 +471,19 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onNavigateToEndpoint
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deletingProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-panel w-full max-w-sm p-6 border-rose-500/30 shadow-2xl relative">
-            <h3 className="text-base font-bold text-rose-300 font-mono mb-2 flex items-center gap-2">
-              <Trash2 className="w-5 h-5 text-rose-400" />
-              Delete Project?
-            </h3>
-            <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-              Are you sure you want to delete <span className="text-white font-semibold">"{deletingProject.name}"</span>?
-              This will remove all associated endpoints and test configurations.
-            </p>
-            <div className="flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDeletingProject(null)}
-                className="btn-secondary text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                disabled={deleteLoading}
-                className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium font-mono transition-colors"
-              >
-                {deleteLoading ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={!!deletingProject}
+        title="Delete Project Workspace"
+        description={`Are you sure you want to delete "${deletingProject?.name}"? All registered endpoints, health checks, and test suites in this workspace will be permanently removed.`}
+        confirmText="Delete Project"
+        isDestructive={true}
+        loading={deleteLoading}
+        onConfirm={handleDeleteConfirm}
+        onClose={() => setDeletingProject(null)}
+      />
     </div>
   );
 };
+
+export default ProjectsPage;

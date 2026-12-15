@@ -28,6 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 class PostgreSqlContainerIntegrationTest {
 
+    // The Testcontainers JUnit extension owns this container's lifecycle.
+    @SuppressWarnings("resource")
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("sentinel_testcontainers")

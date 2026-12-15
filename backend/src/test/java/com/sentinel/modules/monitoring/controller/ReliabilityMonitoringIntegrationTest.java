@@ -6,7 +6,6 @@ import com.sentinel.modules.auth.entity.User;
 import com.sentinel.modules.auth.repository.UserRepository;
 import com.sentinel.modules.monitoring.dto.CreateHealthCheckRequest;
 import com.sentinel.modules.monitoring.dto.ResolveIncidentRequest;
-import com.sentinel.modules.monitoring.dto.UpdateHealthCheckRequest;
 import com.sentinel.modules.monitoring.entity.HealthCheck;
 import com.sentinel.modules.monitoring.entity.Incident;
 import com.sentinel.modules.monitoring.entity.IncidentStatus;
@@ -119,9 +118,6 @@ class ReliabilityMonitoringIntegrationTest {
 
     @Autowired(required = false)
     private TestSuiteRepository testSuiteRepository;
-
-    @Autowired
-    private HealthCheckScheduler healthCheckScheduler;
 
     @Autowired
     private com.sentinel.modules.monitoring.service.ReliabilityMonitoringService reliabilityMonitoringService;

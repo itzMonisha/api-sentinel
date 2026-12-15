@@ -25,16 +25,19 @@ FROM nginx:alpine-slim AS runner
 
 # Remove default nginx welcome page
 RUN rm -rf /usr/share/nginx/html/*
+RUN sed -i 's|pid /var/run/nginx.pid;|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf
 
 # Copy custom production nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copy production bundle from builder stage
-COPY --from=builder /app/dist /usr/share/nginx/html
+COPY --from=builder --chown=101:101 /app/dist /usr/share/nginx/html
 
-EXPOSE 80
+USER 101:101
+
+EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -q --spider http://localhost/healthz || exit 1
+  CMD wget -q --spider http://localhost:8080/healthz || exit 1
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["sh", "-c", "mkdir -p /tmp/client_temp /tmp/proxy_temp && exec nginx -g 'daemon off;'"]

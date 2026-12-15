@@ -25,11 +25,15 @@ import {
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { CardSkeleton, TableSkeleton } from '../components/common/LoadingSkeleton';
+import { MethodBadge } from '../components/common/MethodBadge';
+import { StatusBadge } from '../components/common/StatusBadge';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { TestCaseGeneratorPanel } from '../components/testing/TestCaseGeneratorPanel';
 
 export const TestRunsPage: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'suites' | 'runs'>('suites');
+  const [activeTab, setActiveTab] = useState<'suites' | 'runs' | 'generator'>('suites');
 
   // Test Suites state
   const [testSuites, setTestSuites] = useState<TestSuite[]>([]);
@@ -65,6 +69,11 @@ export const TestRunsPage: React.FC = () => {
   ]);
   const [createCaseLoading, setCreateCaseLoading] = useState(false);
 
+  // Confirm delete states
+  const [deletingSuiteId, setDeletingSuiteId] = useState<string | null>(null);
+  const [deletingCaseId, setDeletingCaseId] = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -82,8 +91,8 @@ export const TestRunsPage: React.FC = () => {
       if (projs.length > 0 && !selectedProjectId) {
         setSelectedProjectId(projs[0].id);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch projects.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch projects.');
     }
   };
 
@@ -99,10 +108,9 @@ export const TestRunsPage: React.FC = () => {
       setLoadingSuites(true);
       setError(null);
       const suites = await ApiClient.listTestSuites(projectId);
-      setTestSuites(suites);
+      setTestSuites(suites || []);
 
-      if (suites.length > 0) {
-        // If selected suite is not in list, select first
+      if (suites && suites.length > 0) {
         if (!selectedSuite || !suites.some(s => s.id === selectedSuite.id)) {
           setSelectedSuite(suites[0]);
           loadCases(suites[0].id);
@@ -116,8 +124,8 @@ export const TestRunsPage: React.FC = () => {
         setSuiteTestCases([]);
         setTestRuns([]);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch test suites.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch test suites.');
     } finally {
       setLoadingSuites(false);
     }
@@ -127,9 +135,9 @@ export const TestRunsPage: React.FC = () => {
     try {
       setLoadingCases(true);
       const cases = await ApiClient.getTestCases(suiteId);
-      setSuiteTestCases(cases);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch test cases.');
+      setSuiteTestCases(cases || []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch test cases.');
     } finally {
       setLoadingCases(false);
     }
@@ -139,9 +147,9 @@ export const TestRunsPage: React.FC = () => {
     try {
       setLoadingRuns(true);
       const runs = await ApiClient.getTestRunsBySuite(suiteId);
-      setTestRuns(runs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch test runs.');
+      setTestRuns((runs || []).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch test runs.');
     } finally {
       setLoadingRuns(false);
     }
@@ -172,23 +180,27 @@ export const TestRunsPage: React.FC = () => {
       setTimeout(() => setSuccessMessage(null), 4000);
       await loadSuites(selectedProjectId);
       setSelectedSuite(newSuite);
-    } catch (err: any) {
-      setError(err.message || 'Failed to create test suite.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create test suite.');
     } finally {
       setCreateSuiteLoading(false);
     }
   };
 
   // Delete Test Suite
-  const handleDeleteSuite = async (suiteId: string) => {
-    if (!window.confirm('Are you sure you want to delete this test suite and all its test cases?')) return;
+  const handleDeleteSuiteConfirm = async () => {
+    if (!deletingSuiteId) return;
     try {
-      await ApiClient.deleteTestSuite(suiteId);
-      setSuccessMessage('Test suite deleted.');
+      setDeleteLoading(true);
+      await ApiClient.deleteTestSuite(deletingSuiteId);
+      setSuccessMessage('Test suite deleted successfully.');
       setTimeout(() => setSuccessMessage(null), 3000);
+      setDeletingSuiteId(null);
       await loadSuites(selectedProjectId);
-    } catch (err: any) {
-      setError(err.message || 'Failed to delete test suite.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to delete test suite.');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -217,26 +229,30 @@ export const TestRunsPage: React.FC = () => {
         { type: 'STATUS_CODE_EQUALS', expected: '200' },
         { type: 'RESPONSE_TIME_BELOW', expected: '2000' }
       ]);
-      setSuccessMessage('Test case added to suite.');
+      setSuccessMessage('Test step added to suite.');
       setTimeout(() => setSuccessMessage(null), 3000);
       await loadCases(selectedSuite.id);
-    } catch (err: any) {
-      setError(err.message || 'Failed to add test case.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to add test step.');
     } finally {
       setCreateCaseLoading(false);
     }
   };
 
   // Delete Test Case
-  const handleDeleteCase = async (caseId: string) => {
-    if (!window.confirm('Delete this test case?')) return;
+  const handleDeleteCaseConfirm = async () => {
+    if (!deletingCaseId) return;
     try {
-      await ApiClient.deleteTestCase(caseId);
+      setDeleteLoading(true);
+      await ApiClient.deleteTestCase(deletingCaseId);
+      setDeletingCaseId(null);
       if (selectedSuite) {
         await loadCases(selectedSuite.id);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to delete test case.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to delete test case.');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -246,13 +262,13 @@ export const TestRunsPage: React.FC = () => {
       setExecutingSuiteId(suiteId);
       setError(null);
       const run = await ApiClient.triggerTestRun(suiteId);
-      setSuccessMessage(`Test Run #${run.id.slice(0, 8)} executed: ${run.passedTests}/${run.totalTests} passed (${run.status})!`);
+      setSuccessMessage(`Test Run #${run.id.slice(0, 8)} finished: ${run.passedTests}/${run.totalTests} passed (${run.status})!`);
       setTimeout(() => setSuccessMessage(null), 5000);
       await loadRunsForSuite(suiteId);
       setActiveTab('runs');
       handleInspectRun(run);
-    } catch (err: any) {
-      setError(err.message || 'Failed to execute test suite.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to execute test suite.');
     } finally {
       setExecutingSuiteId(null);
     }
@@ -264,53 +280,74 @@ export const TestRunsPage: React.FC = () => {
     try {
       setLoadingResults(true);
       const results = await ApiClient.getTestRunResults(run.id);
-      setInspectedRunResults(results);
-    } catch (err: any) {
-      setError(err.message || 'Failed to fetch test run step details.');
+      setInspectedRunResults(results || []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch test run step details.');
     } finally {
       setLoadingResults(false);
     }
   };
 
+  // Add Assertion row
+  const addAssertionRow = () => {
+    setCaseAssertions([
+      ...caseAssertions,
+      { type: 'STATUS_CODE_EQUALS', expected: '200' }
+    ]);
+  };
+
+  const removeAssertionRow = (idx: number) => {
+    setCaseAssertions(caseAssertions.filter((_, i) => i !== idx));
+  };
+
+  const updateAssertionRow = (idx: number, field: keyof AssertionDefinition, val: string) => {
+    const updated = [...caseAssertions];
+    updated[idx] = { ...updated[idx], [field]: val };
+    setCaseAssertions(updated);
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header and Project Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h2 className="text-xl font-bold text-slate-100 font-mono tracking-tight flex items-center gap-2">
-            <PlayCircle className="w-5 h-5 text-cyan-400" />
-            Automated Integration Test Suites & Runs
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            Test Suites & Execution Runs
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
-            Chain API tests with status code assertions, JSON response checks, and real-time latency thresholds.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Automated contract assertion workflows, latency limits, and regression test history.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {/* Project selector */}
-          {projects.length > 0 && (
-            <div className="flex items-center gap-2 bg-[#0d131f] border border-white/10 rounded-lg px-3 py-1.5">
-              <Server className="w-3.5 h-3.5 text-slate-400" />
-              <select
-                value={selectedProjectId}
-                onChange={e => setSelectedProjectId(e.target.value)}
-                aria-label="Select Project for Test Suites"
-                className="bg-transparent text-xs font-mono text-slate-200 outline-none cursor-pointer"
-              >
-                {projects.map(p => (
-                  <option key={p.id} value={p.id} className="bg-slate-900 text-slate-200">
+          <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 shadow-xs text-xs">
+            <Server className="w-3.5 h-3.5 text-slate-400" />
+            <span className="text-slate-500 font-medium">Workspace:</span>
+            <select
+              value={selectedProjectId}
+              onChange={e => setSelectedProjectId(e.target.value)}
+              aria-label="Select Project for Test Suites"
+              className="bg-transparent text-xs font-medium text-slate-800 outline-none cursor-pointer"
+            >
+              {projects.length === 0 ? (
+                <option value="">No Projects Available</option>
+              ) : (
+                projects.map(p => (
+                  <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
-                ))}
-              </select>
-            </div>
-          )}
+                ))
+              )}
+            </select>
+          </div>
 
           {/* Create Suite Button */}
           <button
             type="button"
             onClick={() => setIsCreateSuiteOpen(true)}
-            className="btn-primary text-xs font-mono"
+            disabled={!selectedProjectId}
+            className="btn-primary text-xs disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create Suite</span>
@@ -321,21 +358,21 @@ export const TestRunsPage: React.FC = () => {
       {error && <ErrorBanner message={error} onRetry={() => selectedProjectId && loadSuites(selectedProjectId)} />}
 
       {successMessage && (
-        <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono flex items-center gap-2">
-          <Check className="w-4 h-4 text-emerald-400" />
+        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono flex items-center gap-2 shadow-xs">
+          <Check className="w-4 h-4 text-emerald-600" />
           <span>{successMessage}</span>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex border-b border-white/10">
+      {/* Segmented Tabs */}
+      <div className="flex border-b border-slate-200">
         <button
           type="button"
           onClick={() => setActiveTab('suites')}
-          className={`px-4 py-2 text-xs font-mono font-medium transition-all border-b-2 ${
+          className={`px-4 py-2 text-xs font-medium transition-all border-b-2 ${
             activeTab === 'suites'
-              ? 'border-cyan-400 text-cyan-300 bg-cyan-500/5'
-              : 'border-transparent text-slate-400 hover:text-white'
+              ? 'border-blue-600 text-blue-700 font-semibold bg-blue-50/50'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
           Test Suites Catalog ({testSuites.length})
@@ -343,13 +380,24 @@ export const TestRunsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('runs')}
-          className={`px-4 py-2 text-xs font-mono font-medium transition-all border-b-2 ${
+          className={`px-4 py-2 text-xs font-medium transition-all border-b-2 ${
             activeTab === 'runs'
-              ? 'border-cyan-400 text-cyan-300 bg-cyan-500/5'
-              : 'border-transparent text-slate-400 hover:text-white'
+              ? 'border-blue-600 text-blue-700 font-semibold bg-blue-50/50'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
           Historical Runs ({testRuns.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('generator')}
+          className={`px-4 py-2 text-xs font-medium transition-all border-b-2 ${
+            activeTab === 'generator'
+              ? 'border-blue-600 text-blue-700 font-semibold bg-blue-50/50'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          AI Test Generator
         </button>
       </div>
 
@@ -358,15 +406,15 @@ export const TestRunsPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Suites List (Left Column) */}
           <div className="space-y-3">
-            <h3 className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-              Configured Test Suites
+            <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Configured Suites
             </h3>
 
             {loadingSuites ? (
               <CardSkeleton />
             ) : testSuites.length === 0 ? (
-              <div className="glass-panel p-6 text-center text-xs text-slate-500 font-mono italic">
-                No test suites configured in this project. Click "Create Suite" above to get started.
+              <div className="bg-white border border-slate-200 rounded-lg p-6 text-center text-xs text-slate-500 font-mono shadow-xs">
+                No test suites configured in this workspace. Click "Create Suite" to begin.
               </div>
             ) : (
               <div className="space-y-2">
@@ -377,25 +425,25 @@ export const TestRunsPage: React.FC = () => {
                     <div
                       key={suite.id}
                       onClick={() => handleSelectSuite(suite)}
-                      className={`glass-panel p-4 cursor-pointer transition-all ${
+                      className={`bg-white border rounded-lg p-4 cursor-pointer transition-all shadow-xs ${
                         isSelected
-                          ? 'border-cyan-500/50 bg-cyan-950/20 shadow-sm shadow-cyan-500/10'
-                          : 'hover:border-white/20'
+                          ? 'border-blue-500 ring-1 ring-blue-500/20 bg-blue-50/20'
+                          : 'border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className="truncate">
-                          <h4 className="text-sm font-bold text-white font-mono truncate">{suite.name}</h4>
+                        <div className="truncate min-w-0">
+                          <h4 className="text-sm font-semibold text-slate-900 truncate">{suite.name}</h4>
                           {suite.description && (
-                            <p className="text-xs text-slate-400 line-clamp-1">{suite.description}</p>
+                            <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{suite.description}</p>
                           )}
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 border border-white/10 text-cyan-300 shrink-0">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-semibold shrink-0">
                           {suite.caseCount || 0} cases
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-white/5 text-[11px] font-mono">
+                      <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs font-mono">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -403,7 +451,7 @@ export const TestRunsPage: React.FC = () => {
                             handleExecuteSuite(suite.id);
                           }}
                           disabled={isExecuting}
-                          className="btn-primary py-1 px-2.5 text-[11px]"
+                          className="btn-primary py-1 px-2.5 text-xs"
                         >
                           <Play className={`w-3 h-3 ${isExecuting ? 'animate-spin' : ''}`} />
                           <span>{isExecuting ? 'Running...' : 'Run Suite'}</span>
@@ -413,10 +461,11 @@ export const TestRunsPage: React.FC = () => {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDeleteSuite(suite.id);
+                            setDeletingSuiteId(suite.id);
                           }}
-                          className="text-slate-500 hover:text-rose-400 transition-colors"
+                          className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                           title="Delete Suite"
+                          aria-label="Delete suite"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -431,17 +480,17 @@ export const TestRunsPage: React.FC = () => {
           {/* Test Cases in Selected Suite (Right 2 Columns) */}
           <div className="lg:col-span-2 space-y-4">
             {selectedSuite ? (
-              <div className="glass-panel p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
+              <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-white font-mono">{selectedSuite.name}</h3>
-                      <span className="text-xs px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-mono">
+                      <h3 className="text-base font-bold text-slate-900">{selectedSuite.name}</h3>
+                      <span className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono font-medium">
                         Active Suite
                       </span>
                     </div>
                     {selectedSuite.description && (
-                      <p className="text-xs text-slate-400 mt-1">{selectedSuite.description}</p>
+                      <p className="text-xs text-slate-500 mt-1">{selectedSuite.description}</p>
                     )}
                   </div>
 
@@ -449,16 +498,16 @@ export const TestRunsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsCreateCaseOpen(true)}
-                      className="btn-secondary text-xs font-mono"
+                      className="btn-secondary text-xs"
                     >
-                      <Plus className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Add Test Case</span>
+                      <Plus className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Add Step</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExecuteSuite(selectedSuite.id)}
                       disabled={executingSuiteId === selectedSuite.id || suiteTestCases.length === 0}
-                      className="btn-primary text-xs font-mono"
+                      className="btn-primary text-xs"
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>{executingSuiteId === selectedSuite.id ? 'Executing...' : 'Execute Suite'}</span>
@@ -470,11 +519,11 @@ export const TestRunsPage: React.FC = () => {
                 {loadingCases ? (
                   <TableSkeleton rows={3} cols={3} />
                 ) : suiteTestCases.length === 0 ? (
-                  <div className="p-8 text-center border border-dashed border-white/10 rounded-xl bg-black/20">
-                    <Layers className="w-8 h-8 text-slate-500 mx-auto mb-2" />
-                    <p className="text-xs text-slate-300 font-mono font-semibold">No test cases in this suite</p>
+                  <div className="p-8 text-center border border-dashed border-slate-200 rounded-lg bg-slate-50/60">
+                    <Layers className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                    <p className="text-xs text-slate-800 font-semibold">No test steps configured in this suite</p>
                     <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                      Click "Add Test Case" above to specify the HTTP method, endpoint URL, and assertions.
+                      Click "Add Step" to configure HTTP assertions, status codes, and latency budgets.
                     </p>
                   </div>
                 ) : (
@@ -482,44 +531,43 @@ export const TestRunsPage: React.FC = () => {
                     {suiteTestCases.map((tc, index) => (
                       <div
                         key={tc.id}
-                        className="p-4 rounded-xl bg-white/[0.02] border border-white/5 space-y-3 hover:border-white/15 transition-all"
+                        className="p-4 rounded-lg bg-slate-50/60 border border-slate-200 space-y-2.5 hover:border-slate-300 transition-all"
                       >
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="w-5 h-5 rounded-full bg-cyan-500/10 text-cyan-400 font-mono text-[11px] flex items-center justify-center font-bold">
+                          <div className="flex items-center gap-2.5">
+                            <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-mono text-[11px] flex items-center justify-center font-bold">
                               {index + 1}
                             </span>
-                            <span className={`badge text-[10px] badge-${tc.httpMethod.toLowerCase()}`}>
-                              {tc.httpMethod}
-                            </span>
-                            <span className="text-xs font-bold text-white font-mono">{tc.name}</span>
+                            <MethodBadge method={tc.httpMethod} size="sm" />
+                            <span className="text-xs font-bold text-slate-900">{tc.name}</span>
                           </div>
 
                           <button
                             type="button"
-                            onClick={() => handleDeleteCase(tc.id)}
-                            className="text-slate-500 hover:text-rose-400 transition-colors"
-                            title="Delete Case"
+                            onClick={() => setDeletingCaseId(tc.id)}
+                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            title="Delete Step"
+                            aria-label="Delete step"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
 
-                        <div className="text-xs font-mono text-slate-300 bg-black/30 p-2 rounded border border-white/5 truncate">
+                        <div className="text-xs font-mono text-slate-800 bg-white p-2 rounded border border-slate-200 truncate">
                           {tc.targetPath}
                         </div>
 
                         {/* Assertions */}
                         {tc.assertions && tc.assertions.length > 0 && (
-                          <div className="pt-2 border-t border-white/5">
-                            <span className="text-[10px] font-mono uppercase text-slate-400 block mb-1.5">
-                              Configured Assertions ({tc.assertions.length}):
+                          <div className="pt-2 border-t border-slate-200">
+                            <span className="text-[10px] font-mono uppercase text-slate-500 block mb-1.5 font-semibold">
+                              Assertions ({tc.assertions.length}):
                             </span>
                             <div className="flex flex-wrap gap-1.5">
                               {tc.assertions.map((a, i) => (
                                 <span
                                   key={i}
-                                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-300"
+                                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium"
                                 >
                                   {a.type} {a.property ? `[${a.property}]` : ''} = {a.expected}
                                 </span>
@@ -533,8 +581,8 @@ export const TestRunsPage: React.FC = () => {
                 )}
               </div>
             ) : (
-              <div className="glass-panel p-10 text-center text-xs text-slate-500 font-mono italic">
-                Select a test suite from the left or create a new suite to view its cases.
+              <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-xs text-slate-500 font-mono shadow-xs">
+                Select a test suite from the left column or create a new suite to inspect its steps.
               </div>
             )}
           </div>
@@ -549,69 +597,57 @@ export const TestRunsPage: React.FC = () => {
           ) : testRuns.length === 0 ? (
             <EmptyState
               icon={PlayCircle}
-              title="No Test Runs Recorded"
-              description="Execute a test suite to view execution timings, pass/fail counts, and step assertion breakdowns."
+              title="No Test Runs Executed"
+              description="Execute a test suite to view step assertion breakdowns, response durations, and pass/fail metrics."
             />
           ) : (
-            <div className="glass-panel overflow-hidden">
+            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono">
-                  <thead className="bg-black/40 border-b border-white/5 text-slate-400 uppercase tracking-wider text-[11px]">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px]">
                     <tr>
-                      <th className="p-3.5">Run Status</th>
-                      <th className="p-3.5">Test Suite</th>
-                      <th className="p-3.5">Pass / Fail Steps</th>
-                      <th className="p-3.5">Duration</th>
-                      <th className="p-3.5">Executed At</th>
-                      <th className="p-3.5 text-right">Details</th>
+                      <th className="p-3.5 font-semibold">Status</th>
+                      <th className="p-3.5 font-semibold">Test Suite</th>
+                      <th className="p-3.5 font-semibold">Pass / Fail Steps</th>
+                      <th className="p-3.5 font-semibold">Duration</th>
+                      <th className="p-3.5 font-semibold">Executed At</th>
+                      <th className="p-3.5 text-right font-semibold">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {testRuns.map(run => {
-                      const isPassed = run.status === 'PASSED';
-                      return (
-                        <tr key={run.id} className="hover:bg-white/[0.02] transition-colors">
+                  <tbody className="divide-y divide-slate-100">
+                    {testRuns.map(run => (
+                      <tr key={run.id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="p-3.5">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                isPassed
-                                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                  : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                              }`}
-                            >
-                              {isPassed ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                              {run.status}
-                            </span>
+                            <StatusBadge status={run.status} size="sm" />
                           </td>
-                          <td className="p-3.5 text-white font-semibold">
+                          <td className="p-3.5 text-slate-900 font-semibold">
                             {run.testSuiteName || 'Integration Test Suite'}
                           </td>
-                          <td className="p-3.5 text-slate-300">
-                            <span className="text-emerald-400 font-bold">{run.passedTests} passed</span> /{' '}
-                            <span className={run.failedTests > 0 ? 'text-rose-400 font-bold' : 'text-slate-400'}>
+                          <td className="p-3.5 text-slate-700">
+                            <span className="text-emerald-700 font-bold">{run.passedTests} passed</span> /{' '}
+                            <span className={run.failedTests > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}>
                               {run.failedTests} failed
                             </span>{' '}
                             ({run.totalTests} total)
                           </td>
-                          <td className="p-3.5 text-cyan-400">
-                            {run.durationMs != null ? `${run.durationMs}ms` : 'N/A'}
+                          <td className="p-3.5 text-blue-600 font-semibold">
+                            {run.durationMs != null ? `${run.durationMs}ms` : '—'}
                           </td>
-                          <td className="p-3.5 text-slate-400">
+                          <td className="p-3.5 text-slate-500 text-[11px]">
                             {new Date(run.createdAt).toLocaleString()}
                           </td>
                           <td className="p-3.5 text-right">
                             <button
                               type="button"
                               onClick={() => handleInspectRun(run)}
-                              className="btn-secondary py-1 px-2.5 text-[11px] font-mono"
+                              className="btn-secondary py-1 px-2.5 text-xs font-mono"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              <span>Inspect Steps</span>
+                              <span>Inspect Run</span>
                             </button>
                           </td>
                         </tr>
-                      );
-                    })}
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -620,24 +656,29 @@ export const TestRunsPage: React.FC = () => {
         </div>
       )}
 
+      {activeTab === 'generator' && (
+        <TestCaseGeneratorPanel project={projects.find(project => project.id === selectedProjectId)} />
+      )}
+
       {/* DRAWER: DETAILED TEST RUN STEP RESULTS */}
       {inspectedRun && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-panel w-full max-w-2xl h-full p-6 border-l border-white/10 flex flex-col justify-between overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white border-l border-slate-200 w-full max-w-2xl h-full p-6 flex flex-col justify-between overflow-y-auto shadow-2xl relative animate-slideInRight">
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-5">
+              <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-5">
                 <div>
-                  <h3 className="text-base font-bold text-white font-mono flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 font-mono flex items-center gap-2">
                     Test Run Results #{inspectedRun.id.slice(0, 8)}
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Suite: {inspectedRun.testSuiteName} | Executed: {new Date(inspectedRun.createdAt).toLocaleString()}
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Suite: {inspectedRun.testSuiteName} · Executed: {new Date(inspectedRun.createdAt).toLocaleString()}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setInspectedRun(null)}
-                  className="text-slate-400 hover:text-white"
+                  className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
+                  aria-label="Close run inspection drawer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -645,109 +686,103 @@ export const TestRunsPage: React.FC = () => {
 
               {/* Status Banner */}
               <div
-                className={`p-4 rounded-xl border mb-5 flex items-center justify-between ${
+                className={`p-4 rounded-lg border mb-5 flex items-center justify-between ${
                   inspectedRun.status === 'PASSED'
-                    ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-300'
-                    : 'bg-rose-950/30 border-rose-500/30 text-rose-300'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   {inspectedRun.status === 'PASSED' ? (
-                    <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                    <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
                   ) : (
-                    <XCircle className="w-6 h-6 text-rose-400" />
+                    <XCircle className="w-6 h-6 text-rose-600 shrink-0" />
                   )}
                   <div>
                     <span className="font-bold font-mono text-sm block">
                       Execution {inspectedRun.status}
                     </span>
-                    <span className="text-xs opacity-80">
+                    <span className="text-xs text-slate-600">
                       {inspectedRun.passedTests} passed of {inspectedRun.totalTests} total test steps
                     </span>
                   </div>
                 </div>
                 {inspectedRun.durationMs != null && (
-                  <span className="text-xs font-mono font-bold">{inspectedRun.durationMs}ms duration</span>
+                  <span className="text-xs font-mono font-bold text-blue-700 bg-white px-2.5 py-1 rounded border border-slate-200">
+                    {inspectedRun.durationMs}ms duration
+                  </span>
                 )}
               </div>
 
               {/* Step Results */}
               <div className="space-y-4">
-                <h4 className="text-xs font-mono uppercase text-slate-400 tracking-wider">
+                <h4 className="text-xs font-mono uppercase text-slate-500 font-semibold tracking-wider">
                   Individual Step Results ({inspectedRunResults.length})
                 </h4>
 
                 {loadingResults ? (
                   <TableSkeleton rows={3} cols={2} />
                 ) : inspectedRunResults.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-slate-500 font-mono italic">
-                    No granular results recorded for this run.
+                  <div className="p-4 text-center text-xs text-slate-500 font-mono border border-dashed border-slate-200 rounded bg-slate-50/60">
+                    No granular results recorded for this execution.
                   </div>
                 ) : (
                   inspectedRunResults.map((result, idx) => (
                     <div
                       key={result.id}
-                      className="p-4 rounded-xl bg-white/[0.02] border border-white/5 space-y-3"
+                      className="p-4 rounded-lg bg-slate-50/60 border border-slate-200 space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-white/5 text-slate-300 text-[11px] font-mono flex items-center justify-center font-bold">
+                          <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-mono flex items-center justify-center font-bold">
                             {idx + 1}
                           </span>
-                          <span className="text-xs font-bold text-white font-mono">
+                          <span className="text-xs font-bold text-slate-900 font-mono">
                             {result.testCaseName}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-xs font-mono">
                           {result.httpStatusCode && (
-                            <span className="px-2 py-0.5 rounded bg-black/40 border border-white/5 text-slate-300">
+                            <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-semibold">
                               HTTP {result.httpStatusCode}
                             </span>
                           )}
-                          <span className="text-cyan-400">{result.responseTimeMs}ms</span>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              result.status === 'PASSED'
-                                ? 'bg-emerald-500/15 text-emerald-400'
-                                : 'bg-rose-500/15 text-rose-400'
-                            }`}
-                          >
-                            {result.status}
-                          </span>
+                          <span className="text-blue-600 font-semibold">{result.responseTimeMs}ms</span>
+                          <StatusBadge status={result.status} size="sm" />
                         </div>
                       </div>
 
                       {result.errorMessage && (
-                        <div className="p-2.5 rounded bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-mono">
+                        <div className="p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono">
                           {result.errorMessage}
                         </div>
                       )}
 
                       {/* Assertion Details Table */}
                       {result.assertionResults && result.assertionResults.length > 0 && (
-                        <div className="pt-2 border-t border-white/5">
-                          <span className="text-[10px] font-mono uppercase text-slate-400 block mb-1">
+                        <div className="pt-2 border-t border-slate-200">
+                          <span className="text-[10px] font-mono uppercase text-slate-500 font-semibold block mb-1">
                             Assertion Evaluations:
                           </span>
                           <div className="space-y-1">
                             {result.assertionResults.map((ar, i) => (
                               <div
                                 key={i}
-                                className="flex items-center justify-between p-2 rounded bg-black/30 border border-white/5 text-xs font-mono"
+                                className="flex items-center justify-between p-2 rounded bg-white border border-slate-200 text-xs font-mono"
                               >
                                 <div className="flex items-center gap-2">
                                   {ar.passed ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
                                   ) : (
-                                    <X className="w-3.5 h-3.5 text-rose-400" />
+                                    <X className="w-3.5 h-3.5 text-rose-600" />
                                   )}
-                                  <span className="text-slate-200">{ar.type}</span>
-                                  {ar.property && <span className="text-slate-400">({ar.property})</span>}
+                                  <span className="text-slate-800 font-medium">{ar.type}</span>
+                                  {ar.property && <span className="text-slate-500">[{ar.property}]</span>}
                                 </div>
-                                <div className="text-[11px] text-slate-400">
-                                  Expected: <span className="text-white">{ar.expected}</span>
+                                <div className="text-[11px] text-slate-500">
+                                  Expected: <span className="text-slate-900 font-semibold">{ar.expected}</span>
                                   {ar.actual !== undefined && (
-                                    <span> | Actual: <span className="text-white">{ar.actual}</span></span>
+                                    <span> | Actual: <span className="text-slate-900 font-semibold">{ar.actual}</span></span>
                                   )}
                                 </div>
                               </div>
@@ -761,77 +796,85 @@ export const TestRunsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/5 flex justify-end">
+            <div className="pt-4 border-t border-slate-200 mt-6">
               <button
                 type="button"
                 onClick={() => setInspectedRun(null)}
-                className="btn-secondary text-xs"
+                className="btn-secondary w-full text-xs"
               >
-                Close Drawer
+                Close Inspector
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL: CREATE TEST SUITE */}
+      {/* CREATE SUITE MODAL */}
       {isCreateSuiteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-panel w-full max-w-md p-6 border-white/10 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-md p-6 relative">
             <button
               type="button"
               onClick={() => setIsCreateSuiteOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
+              aria-label="Close modal"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-white font-mono mb-1 flex items-center gap-2">
-              <PlayCircle className="w-5 h-5 text-cyan-400" />
-              Create Test Suite
-            </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Group endpoint requests into a sequential automated test flow.
-            </p>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+                <PlayCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Create Test Suite</h3>
+                <p className="text-xs text-slate-500">Group integration scenarios and assertion flows</p>
+              </div>
+            </div>
 
             <form onSubmit={handleCreateSuite} className="space-y-4">
               <div>
-                <label className="block text-xs font-mono text-slate-300 mb-1">Suite Name *</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Suite Name <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
+                  placeholder="e.g. User Auth & Token Refresh Flow"
                   value={suiteName}
                   onChange={e => setSuiteName(e.target.value)}
-                  placeholder="e.g. User Authentication & Profile Suite"
                   required
-                  className="input-field text-xs font-mono"
+                  className="input-field text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-slate-300 mb-1">Description</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Description (Optional)
+                </label>
                 <textarea
+                  placeholder="Describe contract invariants, assertions, and dependencies..."
                   value={suiteDescription}
                   onChange={e => setSuiteDescription(e.target.value)}
-                  placeholder="Validates login, JWT generation, and profile retrieval..."
                   rows={3}
                   className="input-field text-xs resize-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsCreateSuiteOpen(false)}
+                  disabled={createSuiteLoading}
                   className="btn-secondary text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={createSuiteLoading || !suiteName.trim()}
-                  className="btn-primary text-xs font-mono"
+                  disabled={createSuiteLoading}
+                  className="btn-primary text-xs"
                 >
-                  {createSuiteLoading ? 'Creating...' : 'Create Suite'}
+                  {createSuiteLoading ? 'Creating Suite...' : 'Create Suite'}
                 </button>
               </div>
             </form>
@@ -839,62 +882,69 @@ export const TestRunsPage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL: ADD TEST CASE */}
+      {/* CREATE STEP MODAL */}
       {isCreateCaseOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-panel w-full max-w-lg p-6 border-white/10 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-lg p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               type="button"
               onClick={() => setIsCreateCaseOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
+              aria-label="Close modal"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-white font-mono mb-1 flex items-center gap-2">
-              <Plus className="w-5 h-5 text-cyan-400" />
-              Add Test Case to Suite
-            </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Define the request path and assertions to check against response attributes.
-            </p>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+                <Plus className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Add Test Step</h3>
+                <p className="text-xs text-slate-500">Suite: {selectedSuite?.name}</p>
+              </div>
+            </div>
 
             <form onSubmit={handleCreateCase} className="space-y-4">
               <div>
-                <label className="block text-xs font-mono text-slate-300 mb-1">Case Name *</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Step Name <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
+                  placeholder="e.g. Verify Login Returns 200 OK & JWT Token"
                   value={caseName}
                   onChange={e => setCaseName(e.target.value)}
-                  placeholder="e.g. Verify Health Endpoint Returns 200 UP"
                   required
-                  className="input-field text-xs font-mono"
+                  className="input-field text-xs"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1">HTTP Method</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    HTTP Method
+                  </label>
                   <select
                     value={caseMethod}
                     onChange={e => setCaseMethod(e.target.value)}
                     className="input-field text-xs font-mono cursor-pointer"
                   >
                     {['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].map(m => (
-                      <option key={m} value={m} className="bg-slate-900 text-white">
-                        {m}
-                      </option>
+                      <option key={m} value={m}>{m}</option>
                     ))}
                   </select>
                 </div>
 
-                <div className="col-span-2">
-                  <label className="block text-xs font-mono text-slate-300 mb-1">Target Path / URL *</label>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Target Path <span className="text-rose-500">*</span>
+                  </label>
                   <input
                     type="text"
+                    placeholder="/api/v1/auth/login"
                     value={caseTargetPath}
                     onChange={e => setCaseTargetPath(e.target.value)}
-                    placeholder="/api/v1/health or https://api.example.com"
                     required
                     className="input-field text-xs font-mono"
                   />
@@ -902,29 +952,28 @@ export const TestRunsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-slate-300 mb-1">Request Body (Optional JSON)</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Request Body JSON (Optional)
+                </label>
                 <textarea
+                  placeholder="{\n  &quot;email&quot;: &quot;user@example.com&quot;,\n  &quot;password&quot;: &quot;secret&quot;\n}"
                   value={caseRequestBody}
                   onChange={e => setCaseRequestBody(e.target.value)}
-                  placeholder='{"email": "user@example.com"}'
-                  rows={2}
+                  rows={3}
                   className="input-field text-xs font-mono resize-none"
                 />
               </div>
 
-              {/* Assertions Builder */}
+              {/* Dynamic Assertions Builder */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-mono text-slate-300">Assertions to Validate</label>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Response Assertions
+                  </label>
                   <button
                     type="button"
-                    onClick={() => {
-                      setCaseAssertions([
-                        ...caseAssertions,
-                        { type: 'STATUS_CODE_EQUALS', expected: '200' }
-                      ]);
-                    }}
-                    className="text-xs text-cyan-400 hover:text-cyan-300 font-mono flex items-center gap-1"
+                    onClick={addAssertionRow}
+                    className="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add Assertion</span>
@@ -932,75 +981,102 @@ export const TestRunsPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                  {caseAssertions.map((assertion, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-lg bg-black/40 border border-white/5 flex items-center gap-2"
-                    >
+                  {caseAssertions.map((a, i) => (
+                    <div key={i} className="flex items-center gap-2 p-2 rounded bg-slate-50 border border-slate-200">
                       <select
-                        value={assertion.type}
-                        onChange={e => {
-                          const updated = [...caseAssertions];
-                          updated[idx].type = e.target.value as AssertionType;
-                          setCaseAssertions(updated);
-                        }}
-                        className="bg-slate-900 border border-white/10 rounded px-2 py-1 text-[11px] font-mono text-slate-200 outline-none flex-1"
+                        value={a.type}
+                        onChange={e => updateAssertionRow(i, 'type', e.target.value as AssertionType)}
+                        className="input-field text-xs font-mono py-1 px-1.5 flex-1 cursor-pointer"
                       >
                         <option value="STATUS_CODE_EQUALS">STATUS_CODE_EQUALS</option>
-                        <option value="RESPONSE_TIME_BELOW">RESPONSE_TIME_BELOW</option>
+                        <option value="RESPONSE_TIME_BELOW">RESPONSE_TIME_BELOW (ms)</option>
                         <option value="HEADER_EXISTS">HEADER_EXISTS</option>
                         <option value="CONTENT_TYPE_MATCHES">CONTENT_TYPE_MATCHES</option>
                         <option value="JSON_FIELD_EXISTS">JSON_FIELD_EXISTS</option>
                         <option value="JSON_FIELD_EQUALS">JSON_FIELD_EQUALS</option>
+                        <option value="OPENAPI_SCHEMA_MATCH">OPENAPI_SCHEMA_MATCH</option>
                       </select>
+
+                      {(a.type === 'HEADER_EXISTS' || a.type === 'JSON_FIELD_EXISTS' || a.type === 'JSON_FIELD_EQUALS') && (
+                        <input
+                          type="text"
+                          placeholder="Property/Field"
+                          value={a.property || ''}
+                          onChange={e => updateAssertionRow(i, 'property', e.target.value)}
+                          className="input-field text-xs font-mono py-1 px-2 w-28"
+                        />
+                      )}
 
                       <input
                         type="text"
-                        value={assertion.expected || ''}
-                        onChange={e => {
-                          const updated = [...caseAssertions];
-                          updated[idx].expected = e.target.value;
-                          setCaseAssertions(updated);
-                        }}
-                        placeholder="Expected value"
-                        className="bg-slate-900 border border-white/10 rounded px-2 py-1 text-[11px] font-mono text-slate-200 outline-none w-28"
+                        placeholder="Expected Value"
+                        value={a.expected || ''}
+                        onChange={e => updateAssertionRow(i, 'expected', e.target.value)}
+                        className="input-field text-xs font-mono py-1 px-2 w-32"
                       />
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCaseAssertions(caseAssertions.filter((_, i) => i !== idx));
-                        }}
-                        className="text-slate-500 hover:text-rose-400"
-                        title="Remove Assertion"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      {caseAssertions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeAssertionRow(i)}
+                          className="p-1 rounded text-slate-400 hover:text-rose-600 transition-colors"
+                          aria-label="Remove assertion"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-white/5">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsCreateCaseOpen(false)}
+                  disabled={createCaseLoading}
                   className="btn-secondary text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={createCaseLoading || !caseName.trim() || !caseTargetPath.trim()}
-                  className="btn-primary text-xs font-mono"
+                  disabled={createCaseLoading}
+                  className="btn-primary text-xs"
                 >
-                  {createCaseLoading ? 'Adding...' : 'Save Test Case'}
+                  {createCaseLoading ? 'Adding Step...' : 'Add Step to Suite'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* CONFIRM DELETE SUITE */}
+      <ConfirmDialog
+        isOpen={!!deletingSuiteId}
+        title="Delete Test Suite"
+        description="Are you sure you want to delete this test suite? All configured test steps and historical execution records for this suite will be permanently removed."
+        confirmText="Delete Suite"
+        isDestructive={true}
+        loading={deleteLoading}
+        onConfirm={handleDeleteSuiteConfirm}
+        onClose={() => setDeletingSuiteId(null)}
+      />
+
+      {/* CONFIRM DELETE CASE */}
+      <ConfirmDialog
+        isOpen={!!deletingCaseId}
+        title="Delete Test Step"
+        description="Are you sure you want to delete this test step from the suite?"
+        confirmText="Delete Step"
+        isDestructive={true}
+        loading={deleteLoading}
+        onConfirm={handleDeleteCaseConfirm}
+        onClose={() => setDeletingCaseId(null)}
+      />
     </div>
   );
 };
+
+export default TestRunsPage;

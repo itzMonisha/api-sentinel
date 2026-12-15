@@ -1,0 +1,10 @@
+[project]
+name = "api-sentinel-ai"
+version = "0.1.0"
+description = "API Sentinel Pro - FastAPI AI & MCP Engine"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"

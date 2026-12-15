@@ -196,7 +196,6 @@ class SafeHttpClientMockServerTest {
         // TargetValidator with allowLocalTargets=false to verify SSRF block on metadata
         CidrBlocklist blocklist = new CidrBlocklist();
         TargetValidator strictValidator = new TargetValidator(blocklist, false);
-        SafeHttpClient strictClient = new SafeHttpClient(strictValidator, 1000, 2000, 5242880);
 
         // When redirect points to 169.254.169.254, validateAndResolve must reject it
         assertThatThrownBy(() -> strictValidator.validateAndResolve("http://169.254.169.254/latest/meta-data/"))
