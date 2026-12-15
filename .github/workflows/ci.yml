@@ -37,6 +37,10 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      - name: Make Maven wrapper executable
+        working-directory: backend
+        run: chmod +x mvnw
+
       - name: Execute Backend Tests & Verification
         working-directory: backend
         run: ./mvnw -B clean verify -Dspring.profiles.active=test
