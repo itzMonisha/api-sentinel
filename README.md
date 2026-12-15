@@ -1,252 +1,201 @@
 # API Sentinel 🛡️
 
-> **Production-Caliber API Governance, Zero-Trust Security, and Reliability Platform**  
-> Built with Java 21 LTS, Spring Boot 3.x, MySQL 8 / PostgreSQL 16, Flyway, and React 18 + TypeScript + Vite.
+> **An AI-assisted API security, testing, reliability, and observability platform.** Discover APIs, test contracts, inspect security weaknesses, monitor service health, investigate incidents, and use a project-aware developer assistant from one workspace.
 
 [![API Sentinel CI](https://github.com/itzMonisha/api-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/itzMonisha/api-sentinel/actions/workflows/ci.yml)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3+-brightgreen.svg?logo=springboot)](https://spring.io/projects/spring-boot)
-[![Java](https://img.shields.io/badge/Java-21_LTS-orange.svg?logo=openjdk)](https://adoptium.net)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0+-blue.svg?logo=mysql)](https://www.mysql.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-blue.svg?logo=postgresql)](https://www.postgresql.org/)
-[![React](https://img.shields.io/badge/React-18_TypeScript-61DAFB.svg?logo=react)](https://react.dev/)
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
+![Java 17](https://img.shields.io/badge/Java-17-orange?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.5-6DB33F?logo=springboot)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python)
+![License](https://img.shields.io/badge/License-MIT-blue)
 
 ---
 
-## 📌 Executive Summary
+## The problem
 
-Modern engineering teams deploy hundreds of distributed microservices and REST APIs without centralized visibility into schema drift, OWASP vulnerabilities, or silent SLA degradation. 
+API teams often manage endpoints, test suites, security checks, uptime signals, and incident evidence across disconnected tools. That makes it harder to spot contract issues, unsafe configurations, latency regressions, and recurring failures before they affect users.
 
-**API Sentinel** is an enterprise-grade control plane that solves this through:
-1. **Multi-Tenant API Catalog**: Project workspace isolation with strict Role-Based Access Control (`OWNER`, `EDITOR`, `VIEWER`) and defense against Broken Object-Level Authorization (BOLA/IDOR).
-2. **OpenAPI 3.0 / 3.1 Ingestion**: Automated endpoint discovery with interactive preview, complexity quotas (500 endpoints max), and zero-outbound parsing safety.
-3. **Zero-Trust SSRF Defense Engine**: Enterprise-grade outbound HTTP client featuring $O(1)$ bitwise CIDR blocklist matching, pre-connection DNS inspection, per-hop redirect validation, and byte quotas (5MB) preventing Server-Side Request Forgery and DNS rebinding attacks.
-4. **Automated Integration Testing & Assertions**: Sequential chained test execution supporting 8 assertion types (status codes, response latency, headers, JSONPath fields, and OpenAPI schemas).
-5. **Safe OWASP Security Scanner**: Non-destructive, read-only scanning against the OWASP API Security Top 10 with automatic evidence redaction (JWTs, AWS keys, passwords).
-6. **Continuous SLA & Reliability Monitoring**: Rolling uptime tracking, mathematical latency percentiles ($p50$, $p90$, $p95$, $p99$), and an Incident Finite State Machine with automatic deduplication and recovery.
-7. **Real-Data Telemetry Dashboard**: 100% backend-computed statistics — strictly zero mocked or fabricated metrics.
+## What API Sentinel does
 
----
+API Sentinel brings those workflows into a single project-scoped platform:
 
-## 🏗️ Technical Architecture & System Flow
+- **Discover & register APIs** — import OpenAPI 3.0/3.1 documents, preview endpoints before import, and maintain an endpoint registry.
+- **Test API behavior** — build ordered test suites, execute requests, evaluate assertions, and review run history.
+- **Scan API security posture** — run non-destructive OWASP-oriented checks and review sanitized findings.
+- **Monitor reliability** — schedule health probes, calculate uptime and latency percentiles, detect incidents, and track recovery.
+- **Investigate with AI** — analyze telemetry and incident context, retrieve relevant project knowledge, and ask a developer assistant for evidence-backed guidance.
+- **Generate test previews** — turn API specifications into reviewable test-case suggestions before execution.
+- **Connect through MCP** — expose a bounded set of project-scoped, read-only tools through a JSON-RPC 2.0 MCP server.
+
+## Feature overview
+
+| Area | Capabilities |
+|---|---|
+| Identity & access | Registration/login, JWT access tokens, hashed refresh-token rotation, system RBAC, project roles (OWNER / EDITOR / VIEWER), project-boundary checks |
+| API discovery | Endpoint CRUD, OpenAPI 3.0/3.1 parsing, import preview, upload and parser limits |
+| API testing | Ordered suites, persisted run history, status/latency/header/content/JSON/OpenAPI assertions |
+| Security | Read-only security checks, transport and header checks, authentication/authorization consistency checks, evidence redaction |
+| Reliability | Scheduled probes, uptime windows, p50/p90/p95/p99 latency, incident deduplication, acknowledgement and recovery |
+| AI & intelligence | Anomaly scoring, root-cause guidance, AI developer chat, context retrieval, test-generation preview |
+| Platform | React dashboard, Spring Boot API, FastAPI AI service, Redis, Qdrant, Docker Compose, Flyway migrations, GitHub Actions |
+
+### Security is designed into the request path
+
+User-supplied target URLs can create SSRF and DNS-rebinding risks. API Sentinel routes outbound requests through a guarded HTTP client that validates resolved addresses, blocks private/loopback/metadata ranges, re-validates redirects, applies timeouts, and caps response size. Production configuration disables local targets.
+
+The security scanner is intentionally **non-destructive**. It does not claim to provide a third-party security certification or replace a dedicated penetration test.
+
+## AI & MCP architecture
+
+The AI service is a separate **FastAPI** application. It is configured to call an OpenAI-compatible model endpoint, so the model provider can be changed through environment configuration.
+
+- **Developer assistant:** uses project, endpoint, incident, and retrieved memory context; maintains bounded chat sessions in Redis.
+- **Retrieval memory:** stores and retrieves project-scoped knowledge in Qdrant. Retrieved content is treated as untrusted evidence.
+- **Anomaly detection:** compares recent traffic windows with a baseline to flag latency spikes, error bursts, and request-volume spikes.
+- **Root-cause guidance:** combines operational rules and context to suggest investigation steps.
+- **Test generation:** creates a reviewable test-suite preview from endpoint/OpenAPI context. Execution is restricted to safe HTTP methods.
+- **MCP server:** supports JSON-RPC 2.0 initialization, tool discovery, and tool calls. The exposed tool executor is read-only and enforces project scope, schemas, safe methods, and timeouts.
+- **Redis utilities:** provide sliding-window telemetry, response caching, cache-key hashing, and bounded session state.
+
+The assistant is designed to cite available source identifiers, redact sensitive values, and avoid treating logs or retrieved documents as instructions. AI output remains advisory; generated tests are previews until a user reviews and runs them.
+
+## Architecture
+
+API Sentinel uses a **modular-monolith Spring Boot backend** with a separate AI service and a React single-page application.
 
 ```mermaid
-graph TD
-    subgraph "Client Layer"
-        UI["React 18 + TypeScript SPA<br/>(Vite, Modern Dark-Mode CSS, Lucide Icons)"]
-    end
-
-    UI -->|HTTPS / REST / JWT Bearer| GATEWAY["Spring Boot 3 Web Layer<br/>(Stateless JWT Auth, Rate Limiter, RFC 7807 Handler)"]
-
-    subgraph "Modular Monolith Domain Core"
-        AUTH["auth: Auth & RBAC"]
-        PROJ["project: Workspaces & API Registry"]
-        DISC["project: OpenAPI Parser & Preview"]
-        TEST["testing: Test Suite & Assertion Engine"]
-        SEC["scanner: Safe OWASP Security Scanner"]
-        MON["monitoring: Scheduled Health Probes & SLA"]
-        INC["monitoring: Incident State Machine & Alert Center"]
-    end
-
-    GATEWAY --> AUTH
-    GATEWAY --> PROJ
-    GATEWAY --> DISC
-    GATEWAY --> TEST
-    GATEWAY --> SEC
-    GATEWAY --> MON
-    GATEWAY --> INC
-
-    subgraph "Outbound Zero-Trust Boundary (SSRF Shield)"
-        DNS_CHK["Pre-Connection DNS Resolver<br/>(InetAddress.getAllByName)"]
-        CIDR_CHK["O(1) Bitwise CIDR Evaluator<br/>(Blocks RFC 1918, Loopback, Cloud Metadata)"]
-        CLIENT["SafeHttpClient<br/>(Socket Pinning, 5s/10s Timeouts, 5MB Byte Quota)"]
-    end
-
-    TEST --> DNS_CHK
-    SEC --> DNS_CHK
-    MON --> DNS_CHK
-    DNS_CHK --> CIDR_CHK
-    CIDR_CHK --> CLIENT
-
-    subgraph "Persistence Tier"
-        HIKARI["HikariCP Connection Pool"]
-        FLYWAY["Flyway Versioned Migrations (V1-V6)"]
-        PG[("PostgreSQL 16+ Relational DB")]
-    end
-
-    AUTH --> HIKARI
-    PROJ --> HIKARI
-    TEST --> HIKARI
-    SEC --> HIKARI
-    MON --> HIKARI
-    HIKARI --> PG
-    FLYWAY --> PG
+flowchart LR
+    U[Browser] --> FE[React + TypeScript]
+    FE --> BE[Spring Boot REST API]
+    BE --> DB[(MySQL 8)]
+    BE --> R[(Redis)]
+    BE --> AI[FastAPI AI Service]
+    AI --> R
+    AI --> Q[(Qdrant)]
+    AI --> LLM[OpenAI-compatible LLM]
+    AI --> MCP[Read-only MCP tools]
+    MCP --> BE
 ```
 
----
+### Main modules
 
-## 🖥️ User Interface & Workspace Overview
+- **Frontend:** React 18, TypeScript, Vite
+- **Core backend:** Java 17, Spring Boot 3.3.5, Spring Security, JPA, JWT
+- **AI service:** Python 3.11+, FastAPI, Pydantic, HTTPX, scikit-learn
+- **Data & infrastructure:** MySQL 8 for the Compose/local application profile, Redis 7, Qdrant
+- **Schema management:** Flyway
+- **API specification:** Swagger Parser / SpringDoc
+- **Testing:** JUnit 5, Mockito, Spring Boot Test, Testcontainers, Vitest, React Testing Library, pytest
+- **Delivery:** Docker Compose and GitHub Actions
 
-API Sentinel features a responsive dark-mode dashboard tailored for engineering teams:
+> The repository also retains PostgreSQL driver and integration-test support. The current Compose/local application setup uses MySQL; the test profile uses H2 for fast backend tests. Check the active profile before assuming which database is in use.
 
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│  API SENTINEL  🛡️   [ Workspace: Fintech Payments Gateway ▼ ]      (🔔 0)   Devon Vance │
-├───────────────┬────────────────────────────────────────────────────────────────────────┤
-│ 📊 Dashboard  │  OVERVIEW TELEMETRY (REAL DATA ONLY)                                   │
-│ 📁 Projects   │  ┌───────────────────┐ ┌───────────────────┐ ┌──────────────────────┐ │
-│ 🔌 Endpoints  │  │  8 Active APIs    │ │  99.85% Uptime SLA│ │  0 Open Incidents    │ │
-│ 🧪 Test Runs  │  └───────────────────┘ └───────────────────┘ └──────────────────────┘ │
-│ 🛡️ Scans      │                                                                        │
-│ ⚠️ Incidents  │  ENDPOINT HEALTH & LATENCY PERCENTILES                                 │
-│ ⚙️ Settings   │  • POST /v1/charges ────── [200 OK] ─── p50: 42ms  p95: 118ms  (99.9%) │
-│               │  • GET  /v1/customers ──── [200 OK] ─── p50: 28ms  p95: 64ms   (100%)  │
-│               │  • POST /v1/refunds ────── [200 OK] ─── p50: 55ms  p95: 140ms  (99.4%) │
-└───────────────┴────────────────────────────────────────────────────────────────────────┘
-```
-
-- **Interactive Live Demo URL**: [https://api-sentinel.dev](https://api-sentinel.dev) *(or local preview at `http://localhost:5173`)*
-- **Interactive Swagger UI**: `http://localhost:8080/swagger-ui.html`
-
----
-
-## 🛠️ Technology Stack
-
-| Layer | Component | Version / Specification | Technical Rationale |
-|---|---|---|---|
-| **Runtime** | Java OpenJDK | 21 LTS | Virtual Threads capability, modern language records, performance. |
-| **Framework** | Spring Boot | 3.3.5 | Mature enterprise dependency injection, Actuator observability. |
-| **Security** | Spring Security & JJWT | 0.12.6 | Stateless JWT + SHA-256 hashed refresh token rotation. |
-| **Database** | PostgreSQL | 16+ | ACID reliability, JSONB flexibility, partial and composite indexing. |
-| **Migrations** | Flyway | 10.x | Deterministic, version-controlled schema evolution (V1-V6). |
-| **Outbound HTTP** | Custom SafeHttpClient | Built-in Java 21 HTTP / Sockets | Zero-trust SSRF defense, direct socket pinning, byte quotas. |
-| **Spec Parser** | Swagger Parser | 2.1.22+ | OpenAPI 3.0.x and 3.1.x schema ingestion and preview. |
-| **Frontend** | React, TypeScript, Vite | React 18, Vite 5 | Fast sub-3s builds, strict types, component modularity. |
-| **Container** | Docker & Compose | Alpine Linux | Multi-stage non-root containers (`sentinel:10001`), `dumb-init`. |
-| **CI / CD** | GitHub Actions | Ubuntu Latest | Automated testing with real PostgreSQL service container. |
-
----
-
-## 🚀 Quick Start Guide
+## Run locally
 
 ### Prerequisites
-- **Java 21 LTS** (`java -version`)
-- **Node.js 20+** & **npm 10+** (`node -v`)
-- **Docker & Docker Compose** (Optional for local H2 test profile)
 
----
+- Java 17
+- Node.js 20+ and npm
+- Python 3.11+
+- Docker Desktop with Docker Compose
 
-### Option A: Local Development Run (Fastest)
+### 1. Start infrastructure
 
-#### 1. Start the Spring Boot Backend (Port 8080)
-The test profile uses H2 and pre-seeded developer credentials:
-```bash
-# Windows PowerShell
-cd backend
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=test"
+From the repository root:
 
-# Linux / macOS
-cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=test
+```powershell
+docker compose up -d mysql redis qdrant
 ```
 
-For the MySQL/Redis local profile, start infrastructure from the repository root first:
+### 2. Start the backend
+
 ```powershell
-# Windows PowerShell
-docker compose up -d mysql redis
 cd backend
-$env:DB_PASSWORD = "monisha"
-$env:REDIS_PASSWORD = "local-redis-password-change-me"
+$env:DB_PORT = "3307"
+$env:DB_PASSWORD = "<your-local-db-password>"
+$env:REDIS_PASSWORD = "<your-local-redis-password>"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
-*Health Probe*: `http://localhost:8080/api/v1/health`  
-*Swagger Documentation*: `http://localhost:8080/swagger-ui.html`
 
-#### 2. Start the React Frontend (Port 5173)
-```bash
+Backend: `http://localhost:8080`  
+Swagger UI: `http://localhost:8080/swagger-ui.html`
+
+### 3. Start the AI service
+
+Configure the AI service environment (see `.env.example`) for Redis, Qdrant, the internal backend token, and your OpenAI-compatible model endpoint. Then run:
+
+```powershell
+cd ai-service
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8001
+```
+
+AI health endpoint: `http://localhost:8001/healthz`
+
+### 4. Start the frontend
+
+In another terminal:
+
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:5173` in your browser. Log in with:
-- **Email**: `developer@apisentinel.dev`
-- **Password**: `SentinelDev123!`
 
----
+Frontend: `http://localhost:5173`
 
-### Option B: Production Docker Compose Deployment
+Use your own local credentials and secrets. Never commit real API keys, JWT secrets, database passwords, or production tokens.
 
-To build and run all hardened production containers (PostgreSQL 16, Spring Boot Backend, and Nginx SPA Frontend):
-```bash
-docker compose -f docker-compose.prod.yml up -d --build
-```
-Access the production application at `http://localhost:3000`.
+## Tests & quality checks
 
----
-
-## 🧪 Testing & Reproducible Load Benchmark
-
-API Sentinel contains **161 automated backend tests** and frontend component tests passing with zero failures.
-
-### Run All Backend Tests
-```bash
+```powershell
+# Backend unit/integration test suite (H2 test profile)
 cd backend
 .\mvnw.cmd test "-Dspring.profiles.active=test"
+
+# Frontend tests and production build
+cd ..\frontend
+npm ci
+npm test
+npm run build
+
+# AI service tests
+cd ..\ai-service
+pytest
 ```
 
-### Reproducible Load Benchmark Scenario
-The repository includes a dedicated benchmark scenario (`SafeFixtureLoadBenchmarkTest`) that measures latency and throughput against a safe, local HTTP fixture without external dependencies:
+### CI status
 
-```bash
-cd backend
-.\mvnw.cmd test -Dtest=SafeFixtureLoadBenchmarkTest "-Dspring.profiles.active=test"
-```
+The latest GitHub Actions run on **15 December 2026** passed the frontend test, build, and Docker verification job. The backend job is currently red: 178 tests ran, with 19 errors caused by H2 foreign-key violations involving `test_cases.endpoint_id`; two Testcontainers tests were skipped because the runner could not initialize its Docker client. The backend Docker build was therefore skipped. This is an active fix item, not a passing CI claim.
 
-#### Measured Benchmark Results (Verified on Local Test Hardware)
-```
-================================================================================
-API SENTINEL LOAD TEST BENCHMARK REPORT (SAFE LOCAL FIXTURE)
-================================================================================
-Target Endpoint:    http://127.0.0.1:57969/api/v1/mock-target
-Total Requests:     300
-Concurrency:        10 worker threads
-Total Elapsed Time: 47 ms (0.047 s)
-Success Rate:       100.0% (300/300 passed, 0 failures)
---------------------------------------------------------------------------------
-MEASURED THROUGHPUT:
-  Requests / Sec:   6,382.98 RPS
---------------------------------------------------------------------------------
-MEASURED LATENCY DISTRIBUTION (ms):
-  Min:              0 ms
-  Average:          1.09 ms
-  p50 (Median):     1 ms
-  p90:              2 ms
-  p95:              2 ms
-  p99:              4 ms
-  Max:              6 ms
-================================================================================
-```
-*(Performance figures are verified locally; no production scale or certification is claimed.)*
+## Engineering documentation
 
----
+The `docs/` directory contains deeper project material:
 
-## 📚 Complete Engineering Documentation Directory
+- [Architecture & engineering guide](docs/ARCHITECTURE.md)
+- [REST API contract](docs/API_CONTRACT.md)
+- [Database design](docs/DATABASE_DESIGN.md)
+- [Security threat model](docs/SECURITY_THREAT_MODEL.md)
+- [Feature implementation status](docs/FEATURE_STATUS.md)
+- [Testing guide](docs/TESTING_GUIDE.md)
+- [QA verification report](docs/QA_VERIFICATION_REPORT.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
+- [AWS deployment notes](docs/DEPLOYMENT_AWS.md)
+- [Engineering review](docs/ENGINEERING_REVIEW.md)
+- [Demo walkthrough](docs/DEMO_SCRIPT.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
 
-Detailed engineering documentation is available in [`docs/`](./docs):
+## Current limitations & next steps
 
-- 🏛️ [**Technical Architecture & Guide**](./docs/ARCHITECTURE.md): Modular monolith philosophy, SSRF sequence flows, thread pool sizing formulas.
-- 💬 [**Technical Interview & Engineering Decisions**](./docs/INTERVIEW_GUIDE.md): Deep-dive answers to the 8 foundational SDE interview questions and trade-offs.
-- 🔍 [**Production Engineering Review**](./docs/ENGINEERING_REVIEW.md): Analysis of indexing, transaction boundaries, HTTP client resource management, and N+1 query risks.
-- 🔌 [**REST API Contract Specification**](./docs/API_CONTRACT.md): Comprehensive endpoint catalog with representative request/response JSON payloads.
-- 🗄️ [**Database Design & Schema Specification**](./docs/DATABASE_DESIGN.md): PostgreSQL ER diagrams, column types, cascading keys, and B-Tree indexes.
-- 🛡️ [**Security Threat Model & Outbound Network Policy**](./docs/SECURITY_THREAT_MODEL.md): STRIDE threat analysis, OWASP API Top 10 mitigation mapping, and SSRF defense.
-- 🧪 [**Testing & Benchmark Guide**](./docs/TESTING_GUIDE.md): Reproducible test commands, mock server tests, and benchmark instructions.
-- 🚀 [**Production Deployment & Operations Guide**](./docs/DEPLOYMENT.md): 12-factor configuration, environment variable reference, backup runbooks.
-- 🎬 [**End-to-End Demo Script**](./docs/DEMO_SCRIPT.md): Timed 5-to-7 minute walkthrough script for interview presentations.
-- 🔧 [**Operations & Troubleshooting Guide**](./docs/TROUBLESHOOTING.md): Runbooks for port conflicts, Flyway migrations, SSRF exceptions, and CORS errors.
-- 📊 [**Feature Implementation & Roadmap Status**](./docs/FEATURE_STATUS.md): Candid, transparent inventory of implemented, partial, and planned features.
+- Move rate-limit state from the core backend's in-memory implementation to a shared distributed store where multi-instance enforcement is required.
+- Replace development/mock outbound notification adapters with secured, tested email and webhook providers.
+- Expand independent test execution with dependency-aware parallel scheduling.
+- Strengthen CI database fixtures and restore a fully green backend pipeline.
+- Add end-to-end browser coverage once the browser runner is available in CI.
 
----
+## License
 
-## 📄 License
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+MIT — see [LICENSE](LICENSE).
