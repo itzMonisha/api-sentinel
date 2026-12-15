@@ -17,6 +17,20 @@
 target/
 backend/target/
 
+# Python cache and test/build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+ai-service/.venv/
+ai-service/venv/
+*~
+
 # Node / Frontend
 node_modules/
 frontend/node_modules/

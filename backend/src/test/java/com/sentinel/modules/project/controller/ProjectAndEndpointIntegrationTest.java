@@ -18,6 +18,10 @@ import com.sentinel.modules.project.repository.ProjectMemberRepository;
 import com.sentinel.modules.project.repository.ProjectRepository;
 import com.sentinel.modules.scanner.repository.SecurityFindingRepository;
 import com.sentinel.modules.scanner.repository.SecurityScanRepository;
+import com.sentinel.modules.testing.repository.TestCaseRepository;
+import com.sentinel.modules.testing.repository.TestResultRepository;
+import com.sentinel.modules.testing.repository.TestRunRepository;
+import com.sentinel.modules.testing.repository.TestSuiteRepository;
 import com.sentinel.shared.security.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -76,6 +80,18 @@ class ProjectAndEndpointIntegrationTest {
     @Autowired(required = false)
     private SecurityScanRepository securityScanRepository;
 
+    @Autowired(required = false)
+    private TestResultRepository testResultRepository;
+
+    @Autowired(required = false)
+    private TestRunRepository testRunRepository;
+
+    @Autowired(required = false)
+    private TestCaseRepository testCaseRepository;
+
+    @Autowired(required = false)
+    private TestSuiteRepository testSuiteRepository;
+
     private User userA;
     private User userB;
     private String tokenA;
@@ -89,6 +105,10 @@ class ProjectAndEndpointIntegrationTest {
         if (securityScanRepository != null) {
             securityScanRepository.deleteAll();
         }
+        if (testResultRepository != null) testResultRepository.deleteAll();
+        if (testRunRepository != null) testRunRepository.deleteAll();
+        if (testCaseRepository != null) testCaseRepository.deleteAll();
+        if (testSuiteRepository != null) testSuiteRepository.deleteAll();
         apiEndpointRepository.deleteAll();
         projectMemberRepository.deleteAll();
         projectRepository.deleteAll();

@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
 @ActiveProfiles("test")
+// Runs automatically on GitHub's Docker-enabled Ubuntu runner; skips locally when Docker is unavailable.
 class PostgreSqlContainerIntegrationTest {
 
     // The Testcontainers JUnit extension owns this container's lifecycle.
